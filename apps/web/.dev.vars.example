@@ -1,0 +1,6 @@
+# Local secrets for `wrangler pages dev`. Copy to .dev.vars. Never commit .dev.vars.
+ENVIRONMENT=development
+# Cloudflare's official Turnstile test secret (always passes):
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+# Any 32+ random characters. In production: openssl rand -hex 32
+IP_HASH_SALT=replace-me-with-at-least-32-random-characters

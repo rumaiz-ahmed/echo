@@ -1,0 +1,20 @@
+// Echo: the Cloudflare Pages project (static site + Pages Functions in ./functions).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "echo-fades",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-11-01",
+  "durable_objects": {
+    "bindings": [
+      // The Feed class lives in the separate "echo-feed" Worker. Pages requires script_name.
+      { "name": "FEED", "class_name": "Feed", "script_name": "echo-feed" }
+    ]
+  },
+  "vars": {
+    "ENVIRONMENT": "production",
+    "MAX_POST_LENGTH": "280"
+  }
+  // Secrets (never in this file): TURNSTILE_SECRET_KEY, IP_HASH_SALT
+  //   npx wrangler pages secret put TURNSTILE_SECRET_KEY
+  //   npx wrangler pages secret put IP_HASH_SALT
+}

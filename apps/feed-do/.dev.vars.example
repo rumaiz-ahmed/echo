@@ -1,0 +1,4 @@
+# Local overrides for `wrangler dev`. Copy to .dev.vars.
+ENVIRONMENT=development
+# Optional test-only short lifetime in ms (refused in production):
+# TEST_TTL_MS=60000
