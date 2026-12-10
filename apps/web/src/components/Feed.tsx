@@ -11,7 +11,7 @@ const SEEDS = [
   "How was your day?",
   "What's one small win from today?",
   "What's weighing on you tonight?",
-  "Need advice on something? Ask here.",
+  "Need advice? Ask here.",
 ];
 
 type Props = {
@@ -29,8 +29,8 @@ export function Feed({ posts, status, onPosted, onGone, onSeed }: Props) {
 
   // Only posts that arrive after the first load get the slide-in.
   const firstLoad = seen.current === null;
-  const fresh = new Set<string>();
-  if (!firstLoad) for (const p of posts) if (!seen.current!.has(p.id)) fresh.add(p.id);
+  const fresh = new Map<string, number>();
+  if (!firstLoad) for (const p of posts) if (!seen.current!.has(p.id)) fresh.set(p.id, fresh.size);
 
   useEffect(() => {
     if (status !== "ready") return;
@@ -45,12 +45,15 @@ export function Feed({ posts, status, onPosted, onGone, onSeed }: Props) {
 
   if (status === "loading") {
     return (
-      <div className="flex flex-col gap-3" aria-busy="true" aria-label="Loading posts">
+      <div className="flex flex-col divide-y divide-border" aria-busy="true" aria-label="Loading posts">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="shimmer rounded-xl border border-neutral-900 bg-neutral-950 p-4">
-            <Skeleton className="h-4 w-11/12 bg-neutral-900" />
-            <Skeleton className="mt-2 h-4 w-7/12 bg-neutral-900" />
-            <Skeleton className="mt-4 h-3 w-28 bg-neutral-900" />
+          <div key={i} className="shimmer flex gap-3 py-4">
+            <Skeleton className="size-9 shrink-0 rounded-full bg-neutral-900" />
+            <div className="flex-1">
+              <Skeleton className="h-3.5 w-24 bg-neutral-900" />
+              <Skeleton className="mt-3 h-3.5 w-11/12 bg-neutral-900" />
+              <Skeleton className="mt-2 h-3.5 w-7/12 bg-neutral-900" />
+            </div>
           </div>
         ))}
       </div>
@@ -66,16 +69,16 @@ export function Feed({ posts, status, onPosted, onGone, onSeed }: Props) {
         {announce}
       </p>
       {posts.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-neutral-800 p-5 text-center">
-          <p className="text-base">It's quiet right now. Be the first to say something.</p>
-          <p className="mt-1 text-sm text-muted-foreground">Need a nudge? Tap one:</p>
+        <div className="px-2 py-10 text-center">
+          <p className="display">Nothing here yet</p>
+          <p className="mt-1.5 text-[15px] text-muted-foreground">Be the first to say something. Or try one of these:</p>
           <ul className="mt-4 flex flex-wrap justify-center gap-2">
             {SEEDS.map((s) => (
               <li key={s}>
                 <button
                   type="button"
                   onClick={() => onSeed(s)}
-                  className="press lift min-h-11 rounded-full border border-neutral-800 px-4 text-sm text-neutral-200"
+                  className="press min-h-11 rounded-full border border-neutral-800 px-4 text-[14px] text-neutral-200 hover:border-neutral-500 hover:text-white"
                 >
                   {s}
                 </button>
@@ -84,10 +87,10 @@ export function Feed({ posts, status, onPosted, onGone, onSeed }: Props) {
           </ul>
         </div>
       ) : (
-        <ol ref={list} className="flex flex-col gap-3">
+        <ol ref={list} className="flex flex-col divide-y divide-border">
           {posts.map((p) => (
             <li key={p.id} data-flip-id={p.id}>
-              <PostCard post={p} animateIn={fresh.has(p.id)} onPosted={onPosted} onGone={onGone} />
+              <PostCard post={p} enterIndex={fresh.get(p.id) ?? null} onPosted={onPosted} onGone={onGone} />
             </li>
           ))}
         </ol>

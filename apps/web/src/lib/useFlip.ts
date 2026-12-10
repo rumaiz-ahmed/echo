@@ -4,10 +4,22 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
 const MAX_ANIMATED = 30;
+// Same critically damped spring as --spring in index.css.
+const SPRING =
+  "linear(0, 0.06, 0.186, 0.329, 0.466, 0.584, 0.682, 0.76, 0.821, 0.868, 0.903, 0.929, 0.949, 0.963, 0.973, 0.981, 0.986, 0.99, 0.993, 0.995, 1)";
+
+/** Current translateY of an element mid-animation (0 if none). */
+function liveOffset(el: HTMLElement): number {
+  const t = getComputedStyle(el).transform;
+  if (!t || t === "none") return 0;
+  return new DOMMatrixReadOnly(t).m42;
+}
 
 /**
- * FLIP layout animation: when items move (a new post arrives on top, or one
- * leaves), they glide to their new spot using transform only.
+ * FLIP layout animation: when items move (a new post lands on top, or one
+ * leaves), the rest glide to their new spot with transform only.
+ * If a glide is interrupted, the next one starts from where the item is
+ * on screen right now, never from its target, so nothing snaps.
  * Children must have a data-flip-id attribute.
  */
 export function useFlip(container: RefObject<HTMLElement | null>, deps: unknown[]) {
@@ -24,9 +36,11 @@ export function useFlip(container: RefObject<HTMLElement | null>, deps: unknown[
       next.set(id, top);
       const prev = last.current.get(id);
       if (reduce || i >= MAX_ANIMATED || prev === undefined || prev === top) return;
-      item.animate([{ transform: `translateY(${prev - top}px)` }, { transform: "translateY(0)" }], {
-        duration: 300,
-        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      const from = prev - top + liveOffset(item);
+      item.getAnimations().forEach((a) => a.cancel());
+      item.animate([{ transform: `translateY(${from}px)` }, { transform: "translateY(0)" }], {
+        duration: 500,
+        easing: SPRING,
       });
     });
     last.current = next;

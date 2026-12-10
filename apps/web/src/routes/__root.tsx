@@ -20,7 +20,12 @@ export const Route = createRootRoute({
         <Outlet />
       </main>
       <Footer />
-      <Toaster position="bottom-center" offset={16} mobileOffset={16} />
+      <Toaster
+        position="bottom-center"
+        offset={16}
+        mobileOffset={16}
+        toastOptions={{ classNames: { toast: "!rounded-2xl !border-neutral-800 !bg-neutral-900 !text-[14px] !text-white" } }}
+      />
     </div>
   ),
   notFoundComponent: () => (

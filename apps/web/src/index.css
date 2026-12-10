@@ -21,19 +21,26 @@
   --secondary: #171717;
   --secondary-foreground: #ffffff;
   --muted: #171717;
-  --muted-foreground: #a3a3a3; /* 8.3:1 on black */
+  --muted-foreground: #8f8f8f; /* 6.4:1 on black */
   --accent: #1c1c1c;
   --accent-foreground: #ffffff;
   --destructive: #ffffff;
-  --border: #262626;
+  --border: #1f1f1f;
   --input: #3a3a3a;
   --ring: #ffffff;
 
-  /* One curve and a small set of durations for every animation. */
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 150ms;
+  /*
+   * One motion language for the whole app.
+   * --spring is a critically damped spring (no bounce, 0.4s response),
+   * sampled into CSS linear(). Same curve the FLIP glide uses in JS.
+   */
+  --spring: linear(0, 0.06, 0.186, 0.329, 0.466, 0.584, 0.682, 0.76, 0.821, 0.868, 0.903, 0.929, 0.949,
+      0.963, 0.973, 0.981, 0.986, 0.99, 0.993, 0.995, 1);
+  --spring-dur: 500ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1); /* fallback + small UI changes */
+  --dur-press: 100ms;
+  --dur-fast: 160ms;
   --dur: 240ms;
-  --dur-slow: 300ms;
   --dur-expire: 480ms;
 }
 
@@ -74,6 +81,9 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-family: var(--font-sans);
+    font-size: 100%;
+    line-height: 1.5;
+    font-optical-sizing: auto;
     -webkit-tap-highlight-color: transparent;
     overflow-x: hidden;
   }
@@ -87,28 +97,61 @@
   }
 }
 
+/* ---------- type ---------- */
+
+.display {
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.post-body {
+  font-size: 0.96875rem; /* 15.5px */
+  line-height: 1.45;
+  letter-spacing: -0.003em;
+}
+
+/* ---------- material: frosted header with a soft scroll edge ---------- */
+
+.material {
+  background: rgb(0 0 0 / 0.72);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+}
+.material::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto 0;
+  height: 16px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.55), transparent);
+}
+
 /* ---------- motion ---------- */
 
+/* New posts drop in from above, pushed by a cause (someone posted). */
 .post-enter {
-  animation: post-in var(--dur-slow) var(--ease) both;
+  animation: post-in var(--spring-dur) var(--spring) both;
+  animation-delay: calc(var(--stagger, 0) * 40ms);
 }
 @keyframes post-in {
   from {
     opacity: 0;
-    transform: translateY(-10px) scale(0.985);
+    transform: translateY(-12px);
   }
 }
 
+/* Leaving goes back the way it came: up, fading, softly blurred. */
 .post {
   transition: opacity var(--dur-expire) var(--ease), transform var(--dur-expire) var(--ease),
     filter var(--dur-expire) var(--ease);
 }
 .post[data-fading="true"] {
-  opacity: 0.6;
+  opacity: 0.55;
 }
-.post[data-expired="true"] {
+.post[data-leaving="true"] {
   opacity: 0;
-  transform: translateY(-8px);
+  transform: translateY(-10px);
   filter: blur(4px);
   pointer-events: none;
 }
@@ -117,7 +160,7 @@
 .reveal {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows var(--dur) var(--ease);
+  transition: grid-template-rows var(--spring-dur) var(--spring);
 }
 .reveal[data-open="true"] {
   grid-template-rows: 1fr;
@@ -128,20 +171,33 @@
 }
 .reveal > .reveal-inner > * {
   opacity: 0;
-  transform: translateY(-4px);
-  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+  transform: translateY(-6px);
+  transition: opacity var(--dur) var(--ease), transform var(--spring-dur) var(--spring);
 }
 .reveal[data-open="true"] > .reveal-inner > * {
   opacity: 1;
   transform: none;
 }
 
+/* Thread line grows down from the avatar when replies open. */
+.thread-line {
+  transform-origin: top;
+  transform: scaleY(0);
+  transition: transform var(--spring-dur) var(--spring);
+}
+[data-open="true"] .thread-line,
+.thread-line[data-on="true"] {
+  transform: scaleY(1);
+}
+
+/* Press feedback on pointer-down, not release. */
 .press {
   transition: transform var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease),
-    border-color var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
+    border-color var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 .press:active {
-  transform: scale(0.96);
+  transform: scale(0.97);
+  transition-duration: var(--dur-press);
 }
 
 .lift {
@@ -154,6 +210,7 @@
   }
 }
 
+/* Text clears with a short fade after sending. */
 .clear-fade {
   animation: clear-fade var(--dur) var(--ease);
 }
@@ -172,14 +229,46 @@
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.06), transparent);
-  animation: shimmer 1.4s infinite;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.05), transparent);
+  animation: shimmer 1.6s infinite;
 }
 @keyframes shimmer {
   to {
     transform: translateX(100%);
   }
 }
+
+/* On phones the report dialog is a bottom sheet that slides up from the thumb. */
+@media (max-width: 639px) {
+  .sheet[data-slot="alert-dialog-content"] {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    translate: none;
+    max-width: none;
+    border-radius: 20px 20px 0 0;
+    border-bottom: 0;
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  }
+  .sheet[data-state="open"] {
+    animation: sheet-in var(--spring-dur) var(--spring) both;
+  }
+  .sheet[data-state="closed"] {
+    animation: sheet-out var(--dur) var(--ease) both;
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+/* ---------- user preferences ---------- */
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -190,9 +279,9 @@
     scroll-behavior: auto !important;
   }
   .post-enter {
-    animation: fade-only var(--dur) linear both !important;
+    animation: fade-only 200ms ease both !important;
   }
-  .post[data-expired="true"] {
+  .post[data-leaving="true"] {
     transform: none;
     filter: none;
   }
@@ -201,16 +290,40 @@
     transform: none;
   }
   .reveal,
-  .reveal > .reveal-inner > * {
+  .reveal > .reveal-inner > *,
+  .thread-line {
     transition: none;
     transform: none;
   }
   .shimmer::after {
     display: none;
   }
+  .sheet[data-state] {
+    animation: fade-only 200ms ease both !important;
+  }
 }
 @keyframes fade-only {
   from {
     opacity: 0;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .material {
+    background: #000;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --muted-foreground: #c4c4c4;
+    --border: #5c5c5c;
+  }
+  .material {
+    background: #000;
+    backdrop-filter: none;
+    border-bottom: 1px solid #fff;
   }
 }

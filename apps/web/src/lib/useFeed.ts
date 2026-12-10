@@ -29,12 +29,12 @@ export function useFeed() {
       setOffset(r.data.now - Date.now());
       setPosts(withoutHidden(r.data.posts, hidden.current));
       setStatus("ready");
-      if (failing.current) toast.success("Back online.", { id: "feed-status" });
+      if (failing.current) toast("Back online", { id: "feed-status" });
       failing.current = false;
     } else {
       setStatus((s) => (s === "loading" ? "error" : s));
       if (!failing.current) {
-        toast(r.error.error === "offline" ? messageFor(r.error) : "Can't reach Echo right now. We'll keep trying.", {
+        toast(r.error.error === "offline" ? messageFor(r.error) : "Couldn't refresh feed. Trying again…", {
           id: "feed-status",
         });
       }

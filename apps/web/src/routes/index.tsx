@@ -24,13 +24,12 @@ function Home() {
     <ClockProvider offset={offset}>
       <h1 className="sr-only">Echo: say it, it fades</h1>
       <Composer
-        label="Share how your day went"
+        label="Write a post"
         placeholder={placeholder}
         autoFocus
         onPosted={addLocal}
         textareaRef={box}
       />
-      <p className="mb-6 mt-2 px-1 text-xs text-neutral-500">Anonymous. Disappears in 4 hours. Be kind.</p>
       <Feed posts={posts} status={status} onPosted={addLocal} onGone={removeLocal} onSeed={onSeed} />
     </ClockProvider>
   );

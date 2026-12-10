@@ -7,7 +7,7 @@ import { env } from "@/lib/env";
 export function Footer() {
   const repo = env.VITE_REPO_URL.replace(/\/$/, "");
   return (
-    <footer className="mx-auto w-full max-w-xl px-4 pb-10 pt-8 text-sm leading-relaxed text-muted-foreground">
+    <footer className="mx-auto w-full max-w-xl px-4 pb-10 pt-10 text-[13px] leading-relaxed text-muted-foreground">
       <p className="text-foreground">Nothing is saved. Posts vanish after 4 hours.</p>
       <p className="mt-2">
         If you're in crisis, call or text{" "}

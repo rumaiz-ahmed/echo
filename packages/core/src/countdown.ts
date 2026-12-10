@@ -16,7 +16,21 @@ export function formatRemaining(ms: number): string {
 
 export function countdownLabel(ms: number): string {
   const r = formatRemaining(ms);
+  return r ? `fades in ${r}` : "gone";
+}
+
+/** Long form for screen readers and tooltips. */
+export function countdownLongLabel(ms: number): string {
+  const r = formatRemaining(ms);
   return r ? `disappears in ${r}` : "gone";
+}
+
+/** Short age like a feed timestamp: "now", "12m", "3h". */
+export function formatAge(ms: number): string {
+  if (ms < 60_000) return "now";
+  const min = Math.floor(ms / 60_000);
+  if (min < 60) return `${min}m`;
+  return `${Math.floor(min / 60)}h`;
 }
 
 /** "8s", "2m" for rate limit messages. */

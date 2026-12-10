@@ -7,22 +7,22 @@ import { formatWait, type ApiError, type ErrorCode } from "@echo/core";
 export function messageFor(err: ApiError | { error: "offline" }): string {
   switch (err.error as ErrorCode | "offline") {
     case "rate_limited":
-      return `Slow down a little, try again in ${formatWait((err as ApiError).retryAfterMs ?? 10_000)}.`;
+      return `Slow down a little. Try again in ${formatWait((err as ApiError).retryAfterMs ?? 10_000)}.`;
     case "empty":
       return "Write something first.";
     case "too_long":
-      return "That's a bit long. Try trimming it down.";
+      return "That's a little long. Try trimming it.";
     case "feed_full":
-      return "Echo is full right now. Try again in a little while.";
+      return "Echo is full right now. Try again soon.";
     case "parent_gone":
-      return "That post just faded away, so you can't reply anymore.";
+      return "This post just faded, so replies are closed.";
     case "not_found":
-      return "That post is already gone.";
+      return "This post is already gone.";
     case "human_check_failed":
-      return "We couldn't check that you're human. Please try again.";
+      return "Couldn't verify you're human. Try again.";
     case "offline":
-      return "You're offline. We'll catch up when you're back.";
+      return "No internet connection";
     default:
-      return "Something went wrong on our side. Please try again.";
+      return "Something went wrong. Try again.";
   }
 }

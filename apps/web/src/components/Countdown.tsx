@@ -1,13 +1,18 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { countdownLabel } from "@echo/core";
+import { countdownLabel, countdownLongLabel } from "@echo/core";
 
 export function Countdown({ expiresAt, now }: { expiresAt: number; now: number }) {
-  const label = countdownLabel(expiresAt - now);
+  const ms = expiresAt - now;
   return (
-    <time dateTime={new Date(expiresAt).toISOString()} className="text-xs tabular-nums text-neutral-400">
-      {label}
+    <time
+      dateTime={new Date(expiresAt).toISOString()}
+      aria-label={countdownLongLabel(ms)}
+      title={countdownLongLabel(ms)}
+      className="text-[13px] tabular-nums text-muted-foreground"
+    >
+      {countdownLabel(ms)}
     </time>
   );
 }
