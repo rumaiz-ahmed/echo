@@ -12,5 +12,5 @@
     "noEmit": true,
     "types": []
   },
-  "include": ["functions", "server", "worker-configuration.d.ts"]
+  "include": ["functions", "server", "test/handlers.test.ts", "worker-configuration.d.ts"]
 }

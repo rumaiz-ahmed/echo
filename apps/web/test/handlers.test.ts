@@ -1,0 +1,108 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { describe, expect, it, vi } from "vitest";
+import { createPost, report, safely } from "../server/handlers";
+import { verifyTurnstile } from "../server/turnstile";
+
+function fakeEnv() {
+  const calls: { path: string; body: unknown }[] = [];
+  const stub = {
+    fetch: vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ path: new URL(url).pathname, body: init?.body ? JSON.parse(String(init.body)) : null });
+      return new Response(JSON.stringify({ ok: true }), { status: 201 });
+    }),
+  };
+  const env = {
+    ENVIRONMENT: "test",
+    TURNSTILE_SECRET_KEY: "secret",
+    IP_HASH_SALT: "s".repeat(32),
+    MAX_POST_LENGTH: "280",
+    FEED: { idFromName: () => "id", get: () => stub },
+  } as unknown as Env;
+  return { env, calls };
+}
+
+const passTurnstile = (async () => new Response(JSON.stringify({ success: true }))) as unknown as typeof fetch;
+const failTurnstile = (async () => new Response(JSON.stringify({ success: false }))) as unknown as typeof fetch;
+
+function req(body: unknown, headers: Record<string, string> = {}) {
+  return new Request("https://echo.test/api/posts", {
+    method: "POST",
+    headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.9", ...headers },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+}
+
+describe("POST /api/posts", () => {
+  it("validates, checks Turnstile, hashes the IP and forwards clean text", async () => {
+    const { env, calls } = fakeEnv();
+    const res = await createPost({ request: req({ body: "  hi\u0000 there ", turnstileToken: "t" }), env }, passTurnstile);
+    expect(res.status).toBe(201);
+    expect(calls).toHaveLength(1);
+    const sent = calls[0]!.body as { body: string; ipHash: string };
+    expect(sent.body).toBe("hi there");
+    expect(sent.ipHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(sent)).not.toContain("203.0.113.9");
+  });
+
+  it("rejects empty and too-long posts before calling Turnstile", async () => {
+    const { env, calls } = fakeEnv();
+    const ts = vi.fn(passTurnstile);
+    const a = await createPost({ request: req({ body: "   ", turnstileToken: "t" }), env }, ts);
+    const b = await createPost({ request: req({ body: "a".repeat(281), turnstileToken: "t" }), env }, ts);
+    expect([a.status, b.status]).toEqual([400, 400]);
+    expect(await a.json()).toEqual({ error: "empty" });
+    expect(ts).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(0);
+  });
+
+  it("rejects a failed human check", async () => {
+    const { env, calls } = fakeEnv();
+    const res = await createPost({ request: req({ body: "hello", turnstileToken: "bad" }), env }, failTurnstile);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "human_check_failed" });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("rejects non-JSON, oversized and malformed bodies", async () => {
+    const { env } = fakeEnv();
+    const notJson = new Request("https://echo.test/api/posts", { method: "POST", body: "body=hi" });
+    expect((await createPost({ request: notJson, env }, passTurnstile)).status).toBe(400);
+    expect((await createPost({ request: req("{oops"), env }, passTurnstile)).status).toBe(400);
+    expect((await createPost({ request: req({ body: "x".repeat(9000) }), env }, passTurnstile)).status).toBe(400);
+    expect((await createPost({ request: req({ body: "hi", parentId: "nope", turnstileToken: "t" }), env }, passTurnstile)).status).toBe(400);
+  });
+});
+
+describe("POST /api/report", () => {
+  it("forwards a valid id with a hashed IP", async () => {
+    const { env, calls } = fakeEnv();
+    const id = crypto.randomUUID();
+    const res = await report({ request: req({ id }), env });
+    expect(res.status).toBe(201);
+    expect(calls[0]!.path).toBe("/report");
+    expect((calls[0]!.body as { id: string }).id).toBe(id);
+  });
+  it("rejects a bad id", async () => {
+    const { env } = fakeEnv();
+    expect((await report({ request: req({ id: "1 OR 1=1" }), env })).status).toBe(400);
+  });
+});
+
+describe("errors", () => {
+  it("never leaks details", async () => {
+    const res = await safely(async () => {
+      throw new Error("secret stack");
+    });
+    expect(res.status).toBe(500);
+    expect(await res.text()).toBe(JSON.stringify({ error: "server_error" }));
+  });
+  it("treats a Turnstile network failure as a failed check", async () => {
+    const boom = (async () => {
+      throw new Error("down");
+    }) as unknown as typeof fetch;
+    expect(await verifyTurnstile("t", "s", boom)).toBe(false);
+    expect(await verifyTurnstile("", "s", passTurnstile)).toBe(false);
+  });
+});
