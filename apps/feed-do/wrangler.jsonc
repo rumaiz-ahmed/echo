@@ -1,0 +1,23 @@
+// Echo: the Feed Durable Object lives here, in its own Worker.
+// It has NO public route. Only the Pages project reaches it, through its FEED binding.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "echo-feed",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "durable_objects": {
+    "bindings": [{ "name": "FEED", "class_name": "Feed" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Feed"] }],
+  "vars": {
+    "ENVIRONMENT": "production",
+    "MAX_LIVE_POSTS": "5000",
+    "MAX_POST_LENGTH": "280",
+    "REPORT_HIDE_THRESHOLD": "3",
+    "RATE_MIN_INTERVAL_MS": "10000",
+    "RATE_MAX_PER_HOUR": "30"
+  }
+}

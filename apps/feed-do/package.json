@@ -1,0 +1,26 @@
+{
+  "name": "@echo/feed-do",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MPL-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8788 --inspector-port 9230",
+    "deploy": "wrangler deploy",
+    "types": "wrangler types",
+    "typecheck": "wrangler types && tsc --noEmit",
+    "test": "vitest run",
+    "build": "wrangler deploy --dry-run --outdir dist"
+  },
+  "dependencies": {
+    "@echo/core": "workspace:*",
+    "@t3-oss/env-core": "0.13.11",
+    "zod": "4.3.5"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.2",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2",
+    "wrangler": "4.170.0"
+  }
+}
