@@ -14,7 +14,8 @@
     "check:bundle": "node scripts/check-bundle.mjs",
     "test:e2e": "playwright test",
     "serve:test": "node scripts/serve-test-stack.mjs",
-    "lhci": "lhci autorun"
+    "lhci": "lhci autorun",
+    "test:load": "node scripts/load-test.mjs"
   },
   "dependencies": {
     "@echo/core": "workspace:*",
@@ -38,6 +39,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
+    "autocannon": "^9.0.0",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
     "vite": "8.4.2",

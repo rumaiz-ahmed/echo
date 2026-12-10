@@ -12,12 +12,14 @@ const int = (min: number, max: number) => z.coerce.number().int().min(min).max(m
  * come from .dev.vars. Validated once per isolate, per env object.
  */
 export function parseServerEnv(runtimeEnv: Record<string, unknown>) {
-  return createEnv({
+  const env = createEnv({
     server: {
       ENVIRONMENT: z.enum(["production", "development", "test"]),
       TURNSTILE_SECRET_KEY: z.string().min(1),
       IP_HASH_SALT: z.string().min(32, "use at least 32 random characters"),
       MAX_POST_LENGTH: int(1, 2_000),
+      // Local load tests only: skip the Turnstile network call. Refused in production.
+      TURNSTILE_TEST_BYPASS: z.enum(["true", "false"]).default("false"),
     },
     runtimeEnv: runtimeEnv as Record<string, string | undefined>,
     isServer: true,
@@ -27,6 +29,10 @@ export function parseServerEnv(runtimeEnv: Record<string, unknown>) {
       throw new Error(`Echo: invalid server environment. ${list}`);
     },
   });
+  if (env.ENVIRONMENT === "production" && env.TURNSTILE_TEST_BYPASS === "true") {
+    throw new Error("Echo: TURNSTILE_TEST_BYPASS must never be set in production.");
+  }
+  return env;
 }
 
 export type ServerEnv = ReturnType<typeof parseServerEnv>;

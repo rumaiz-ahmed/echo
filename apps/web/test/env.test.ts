@@ -26,6 +26,10 @@ describe("server env", () => {
     const { TURNSTILE_SECRET_KEY: _, ...missing } = server;
     expect(() => parseServerEnv(missing)).toThrow(/invalid server environment.*TURNSTILE_SECRET_KEY/);
   });
+  it("refuses the Turnstile test bypass in production", () => {
+    expect(() => parseServerEnv({ ...server, TURNSTILE_TEST_BYPASS: "true" })).toThrow(/never be set in production/);
+    expect(parseServerEnv({ ...server, ENVIRONMENT: "test", TURNSTILE_TEST_BYPASS: "true" }).TURNSTILE_TEST_BYPASS).toBe("true");
+  });
   it("rejects a short salt", () => {
     expect(() => parseServerEnv({ ...server, IP_HASH_SALT: "short" })).toThrow(/IP_HASH_SALT/);
   });

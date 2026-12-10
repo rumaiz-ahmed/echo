@@ -28,7 +28,10 @@ export async function createPost({ request, env }: Ctx, fetcher: typeof fetch = 
   if (data.parentId !== undefined && data.parentId !== null && !isPostId(data.parentId)) {
     return fail("bad_request", 400);
   }
-  if (!(await verifyTurnstile(data.turnstileToken, cfg.TURNSTILE_SECRET_KEY, fetcher))) {
+  const human =
+    (cfg.ENVIRONMENT !== "production" && cfg.TURNSTILE_TEST_BYPASS === "true") ||
+    (await verifyTurnstile(data.turnstileToken, cfg.TURNSTILE_SECRET_KEY, fetcher));
+  if (!human) {
     return fail("human_check_failed", 403);
   }
 

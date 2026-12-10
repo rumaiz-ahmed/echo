@@ -43,7 +43,7 @@ run(
 );
 await waitPort(8797);
 run(
-  "pnpm exec wrangler pages dev dist --do FEED=Feed@echo-feed-perf --port 8798 --inspector-port 9251 --env-file e2e/web.e2e.env --persist-to .wrangler/perf-web",
+  "pnpm exec wrangler pages dev dist --do FEED=Feed@echo-feed-perf --port 8798 --inspector-port 9251 --env-file e2e/web.perf.env --persist-to .wrangler/perf-web",
   ".",
 );
 await waitPort(8798);
