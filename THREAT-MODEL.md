@@ -20,7 +20,8 @@ Not shipped: `**/test/**`, `apps/web/e2e/**`, `apps/web/scripts/**`, `apps/web/l
   vars. Trusted for: all configuration.
 
 ## Assets
-- A1 Visitor anonymity: no raw IPs stored or logged; the IP hash cannot be linked across UTC days.
+- A1 Visitor anonymity: no raw IPs stored or logged; stored IP hashes cannot be linked across UTC
+  days (a request carries today's and yesterday's hash in memory only, to stop midnight resets).
 - A2 Expiry promise: no post, reply, report, or rate event outlives its stated lifetime.
 - A3 Other visitors' browsers: posts are rendered to everyone, so stored script execution is the
   worst outcome.
@@ -54,10 +55,10 @@ Not shipped: `**/test/**`, `apps/web/e2e/**`, `apps/web/scripts/**`, `apps/web/l
 - reached by: P1, P2
 - input: JSON body (`body`, `parentId`, `turnstileToken`, `id`), headers, method
 - invariants:
-  - I1 JSON bodies over 8 KB or with a non-JSON content type are rejected. Enforced: `apps/web/server/http.ts` `readJson`.
-  - I2 Post text is normalized, stripped of control and bidi characters, and limited to `MAX_POST_LENGTH` graphemes. Enforced: `packages/core/src/validate.ts` `checkBody`.
-  - I3 A post or reply needs a Turnstile token verified server-side, unless `TURNSTILE_TEST_BYPASS` is set outside production. Enforced: `apps/web/server/handlers.ts` `createPost`, `apps/web/server/turnstile.ts` `verifyTurnstile`, `apps/web/server/env.ts` `parseServerEnv`.
-  - I4 Only `sha256(salt|UTC day|ip)` leaves the Function; the raw IP is never forwarded or logged. Enforced: `packages/core/src/hash.ts` `hashIp`, `apps/web/server/handlers.ts`.
+  - I1 JSON bodies over 8 KB (counted in bytes while streaming) or with a non-JSON content type are rejected. Enforced: `apps/web/server/http.ts` `readJson`.
+  - I2 Post text is normalized, stripped of control and bidi characters, capped at 4 combining marks per grapheme, and limited to `MAX_POST_LENGTH` graphemes. Enforced: `packages/core/src/validate.ts` `checkBody`, `capMarks`.
+  - I3 Posting, replying and reporting need a Turnstile token verified server-side, unless `TURNSTILE_TEST_BYPASS` is set outside production. Enforced: `apps/web/server/handlers.ts` `isHuman`, `createPost`, `report`; `apps/web/server/turnstile.ts` `verifyTurnstile`; `apps/web/server/env.ts` `parseServerEnv`.
+  - I4 Only `sha256(salt|UTC day|ip)` leaves the Function (today's and yesterday's), where an IPv6 address is first cut to its /64; the raw IP is never forwarded or logged. Enforced: `packages/core/src/hash.ts` `hashIp`, `hashIpPair`, `normalizeIp`; `apps/web/server/handlers.ts`.
   - I5 Errors return a fixed `server_error` body; only the error message is logged, and only outside production. Enforced: `apps/web/server/handlers.ts` `safely`.
 - sinks: Durable Object fetch, Turnstile siteverify fetch, console.error (non-production only)
 
@@ -69,8 +70,8 @@ Not shipped: `**/test/**`, `apps/web/e2e/**`, `apps/web/scripts/**`, `apps/web/l
   - I6 Every read filters `expires_at > now` and `report_count < REPORT_HIDE_THRESHOLD`. Enforced: `apps/feed-do/src/feed.ts` `feed`, `createPost`, `report`.
   - I7 SQL is parameterized only. Enforced: `apps/feed-do/src/feed.ts` (all `sql.exec` calls).
   - I8 A reply's `expires_at` is at most its parent's. Enforced: `feed.ts` `createPost`.
-  - I9 The alarm deletes expired posts, orphan replies, orphan reports and rate events older than 1 h, then re-arms. Enforced: `feed.ts` `alarm`, `cleanup`, `armAlarm`.
-  - I10 Rate limit: 1 post per `RATE_MIN_INTERVAL_MS` and `RATE_MAX_PER_HOUR` per hash; the live-post cap is checked before insert; one report per (post, hash). Enforced: `feed.ts` `rateLimitWait`, `createPost`, `report`.
+  - I9 The alarm deletes expired posts, orphan replies, orphan reports, and rate and report events older than 1 h, then re-arms. Enforced: `feed.ts` `alarm`, `cleanup`, `armAlarm`.
+  - I10 Rate limits: 1 post per `RATE_MIN_INTERVAL_MS`, `RATE_MAX_PER_HOUR` posts and `REPORT_MAX_PER_HOUR` reports per person; one report per (post, person); "person" is today's or yesterday's hash; the live-post cap is checked before insert. Enforced: `feed.ts` `identity`, `rateLimitWait`, `createPost`, `report`.
   - I11 `TEST_TTL_MS` is refused in production. Enforced: `apps/feed-do/src/env.ts` `parseFeedEnv`.
 - sinks: SQLite writes, alarm scheduling
 
@@ -82,7 +83,7 @@ Not shipped: `**/test/**`, `apps/web/e2e/**`, `apps/web/scripts/**`, `apps/web/l
   - I12 Post text is rendered only as React text children; `dangerouslySetInnerHTML` is banned by lint. Enforced: `eslint.config.js` `no-restricted-syntax`, `apps/web/src/components/PostCard.tsx`.
   - I13 The CSP allows scripts only from self and `challenges.cloudflare.com`; framing is denied. Enforced: `apps/web/public/_headers`.
   - I14 Nothing is stored in the browser (no cookies, no web storage). Enforced: `apps/web/src/main.tsx` (no scroll restoration).
-- sinks: DOM text rendering, Turnstile iframe
+- sinks: DOM text rendering (`.post-body` clips overflow), Turnstile iframe
 
 ## Global invariants
 - G1 No secret is in the client bundle; client settings are `VITE_` only and validated at build. Enforced: `apps/web/src/env.ts` `parseClientEnv`, `apps/web/vite.config.ts`.

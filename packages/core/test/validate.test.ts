@@ -43,6 +43,11 @@ describe("checkBody", () => {
     if (r.ok) expect([...r.body].length).toBeLessThanOrEqual(5); // base letter + at most 4 marks
     expect(cleanBody("Café é")).toBe("Café é");
     expect(cleanBody("1\uFE0F\u20E3")).toBe("1\uFE0F\u20E3"); // keycap emoji survives
+    // Joiners between groups of marks don't get around the cap.
+    const joined = "a" + ("\u0301".repeat(4) + "\u200D").repeat(200);
+    const marks = [...cleanBody(joined)].filter((c) => /\p{M}/u.test(c)).length;
+    expect(marks).toBeLessThanOrEqual(4);
+    expect(cleanBody("👨‍👩‍👧‍👦 ok")).toBe("👨‍👩‍👧‍👦 ok"); // ZWJ emoji family survives
   });
   it("handles unicode text", () => {
     expect(checkBody("今日はいい日でした", 280)).toEqual({ ok: true, body: "今日はいい日でした" });
