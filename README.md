@@ -96,6 +96,8 @@ No accounts, no names, no emails, no analytics, no ads. Echo sets no cookies and
 
 ## Contributing
 
+Launching your own copy? Follow [docs/launch-checklist.md](docs/launch-checklist.md).
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md). To report a security problem privately, see [SECURITY.md](SECURITY.md).
 
 ## Credits
