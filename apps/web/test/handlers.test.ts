@@ -106,3 +106,14 @@ describe("errors", () => {
     expect(await verifyTurnstile("", "s", passTurnstile)).toBe(false);
   });
 });
+
+describe("security headers", () => {
+  it("adds strict headers to API responses", async () => {
+    const { withSecurityHeaders } = await import("../server/headers");
+    const res = withSecurityHeaders(new Response("{}", { headers: { "content-type": "application/json" } }));
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(res.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    expect(res.headers.get("content-type")).toBe("application/json");
+  });
+});

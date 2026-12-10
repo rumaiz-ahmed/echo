@@ -10,7 +10,12 @@ import { verifyTurnstile } from "./turnstile";
 type Ctx = { request: Request; env: Env };
 
 export async function getFeed({ env }: Ctx): Promise<Response> {
-  return relay(await feedStub(env).fetch("https://feed/feed"));
+  // Reads are safe to repeat, so retry once on a transient Durable Object error.
+  try {
+    return relay(await feedStub(env).fetch("https://feed/feed"));
+  } catch {
+    return relay(await feedStub(env).fetch("https://feed/feed"));
+  }
 }
 
 export async function createPost({ request, env }: Ctx, fetcher: typeof fetch = fetch): Promise<Response> {
