@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { GitHubLogoIcon } from "@radix-ui/react-icons";
+import { GitHubIcon } from "./icons";
 import { Button } from "@/components/ui/button";
 import { env } from "@/lib/env";
 
@@ -15,7 +15,7 @@ export function OpenSourceButton() {
         aria-label="Echo is open source. View the code on GitHub (opens in a new tab)"
         data-testid="open-source"
       >
-        <GitHubLogoIcon aria-hidden="true" className="size-4" />
+        <GitHubIcon aria-hidden="true" className="size-4" />
         <span className="hidden min-[360px]:inline">Open source</span>
       </a>
     </Button>

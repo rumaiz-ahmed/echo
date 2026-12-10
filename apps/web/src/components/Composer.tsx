@@ -94,7 +94,8 @@ export function Composer({ parentId, placeholder, label, autoFocus, compact, onP
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
-          onFocus={() => void preloadTurnstile().catch(() => {})}
+          // Load Turnstile on the first keystroke, not on focus (the box is focused on load).
+          onInput={() => void preloadTurnstile().catch(() => {})}
           placeholder={placeholder}
           autoFocus={autoFocus}
           rows={compact ? 1 : 2}

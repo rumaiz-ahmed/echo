@@ -1,25 +1,11 @@
-import {
-  CheckCircledIcon,
-  CrossCircledIcon,
-  ExclamationTriangleIcon,
-  InfoCircledIcon,
-  ReloadIcon,
-} from "@radix-ui/react-icons"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
-// Echo is dark only, so the theme is fixed.
+// Echo is dark only, so the theme is fixed. Toasts are text only.
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme="dark"
       className="toaster group"
-      icons={{
-        success: <CheckCircledIcon className="size-4" />,
-        info: <InfoCircledIcon className="size-4" />,
-        warning: <ExclamationTriangleIcon className="size-4" />,
-        error: <CrossCircledIcon className="size-4" />,
-        loading: <ReloadIcon className="size-4 animate-spin" />,
-      }}
       style={
         {
           "--normal-bg": "var(--popover)",

@@ -20,6 +20,6 @@ export default defineConfig(({ mode }) => {
       // In dev, API calls go to wrangler pages dev (Functions + the FEED binding).
       proxy: { "/api": "http://127.0.0.1:8788" },
     },
-    build: { target: "es2022", sourcemap: false },
+    build: { target: "es2022", sourcemap: false, manifest: true },
   };
 });

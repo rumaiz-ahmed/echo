@@ -1,12 +1,13 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { ChatBubbleIcon } from "@radix-ui/react-icons";
+
 import { memo, useEffect, useId, useState, type CSSProperties } from "react";
 import { FADING_MS, formatAge, type FeedPost, type PublicPost } from "@echo/core";
 import { useNow } from "@/lib/clock";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./Avatar";
+import { ReplyIcon } from "./icons";
 import { Composer } from "./Composer";
 import { Countdown } from "./Countdown";
 import { ReportButton } from "./ReportButton";
@@ -103,7 +104,7 @@ export const PostCard = memo(function PostCard({ post, enterIndex, onPosted, onG
             aria-label={open ? "Hide replies" : n === 0 ? "Reply" : `Show ${n} ${n === 1 ? "reply" : "replies"}`}
             onClick={() => setOpen((o) => !o)}
           >
-            <ChatBubbleIcon className="size-[18px]" aria-hidden="true" />
+            <ReplyIcon className="size-[18px]" aria-hidden="true" />
             <span className="tabular-nums">{n > 0 ? n : open ? "" : "Reply"}</span>
           </button>
           <Countdown expiresAt={post.expiresAt} now={now} />
