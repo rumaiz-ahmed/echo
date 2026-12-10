@@ -3,4 +3,4 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { report, safely } from "../../server/handlers";
 
-export const onRequestPost: PagesFunction<Env> = (ctx) => safely(() => report(ctx));
+export const onRequestPost: PagesFunction<Env> = (ctx) => safely(() => report(ctx), ctx.env);

@@ -1,0 +1,37 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { expect, fakeFeed, test } from "./helpers";
+
+test("empty feed shows seed prompts that fill the prompt", async ({ page }) => {
+  await fakeFeed(page, []);
+  await page.goto("/");
+  await expect(page.getByText("Nothing here yet")).toBeVisible();
+  await page.getByRole("button", { name: "What's one small win from today?" }).click();
+  const box = page.getByRole("textbox", { name: "Write a post" });
+  await expect(box).toBeFocused();
+  await expect(box).toHaveAttribute("placeholder", "What's one small win from today?");
+});
+
+test("offline shows a friendly toast, not raw errors", async ({ page, context }) => {
+  await page.goto("/");
+  await context.setOffline(true);
+  await expect(page.getByText("No internet connection")).toBeVisible();
+  await context.setOffline(false);
+});
+
+test("server errors show a friendly toast and keep the page usable", async ({ page }) => {
+  await page.route("**/api/feed", (route) => route.fulfill({ status: 500, json: { error: "server_error" } }));
+  await page.goto("/");
+  await expect(page.getByText("Couldn't refresh feed. Trying again…")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Write a post" })).toBeEditable();
+  await expect(page.locator("body")).not.toContainText("server_error");
+});
+
+test("footer has the crisis line and privacy link", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("Nothing is saved. Posts vanish after 4 hours.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "988" })).toHaveAttribute("href", "tel:988");
+  await page.getByRole("link", { name: "privacy promise" }).click();
+  await expect(page.getByRole("heading", { name: "Privacy and rules" })).toBeVisible();
+});

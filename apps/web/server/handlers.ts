@@ -54,11 +54,17 @@ export async function report({ request, env }: Ctx): Promise<Response> {
   return relay(res);
 }
 
-/** Never leak details or log anything about the request. */
-export async function safely(fn: () => Promise<Response>): Promise<Response> {
+/**
+ * Never leak details to the client. Outside production, log only the error
+ * message (never the request, the post text, or any IP) to help debugging.
+ */
+export async function safely(fn: () => Promise<Response>, bindings?: { ENVIRONMENT?: string }): Promise<Response> {
   try {
     return await fn();
-  } catch {
+  } catch (e) {
+    if (bindings?.ENVIRONMENT && bindings.ENVIRONMENT !== "production") {
+      console.error("echo api error:", e instanceof Error ? e.message : "unknown");
+    }
     return fail("server_error", 500);
   }
 }

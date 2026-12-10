@@ -3,4 +3,4 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { getFeed, safely } from "../../server/handlers";
 
-export const onRequestGet: PagesFunction<Env> = (ctx) => safely(() => getFeed(ctx));
+export const onRequestGet: PagesFunction<Env> = (ctx) => safely(() => getFeed(ctx), ctx.env);

@@ -8,7 +8,7 @@ export function TopBar() {
   return (
     <header className="material sticky top-0 z-20">
       <div className="mx-auto flex h-14 w-full max-w-xl items-center justify-between gap-3 px-4">
-        <Link to="/" className="press flex min-h-11 items-center gap-2 rounded-md" aria-label="Echo, home">
+        <Link to="/" className="press flex min-h-11 items-center gap-2 rounded-md">
           <span aria-hidden="true" className="relative inline-flex size-6 items-center justify-center">
             <span className="absolute inset-0 rounded-full border-2 border-white/45" />
             <span className="size-2.5 rounded-full bg-white" />

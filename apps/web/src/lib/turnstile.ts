@@ -8,8 +8,7 @@
  */
 type TurnstileApi = {
   render: (el: HTMLElement, opts: Record<string, unknown>) => string;
-  execute: (id: string) => void;
-  reset: (id: string) => void;
+  remove: (id: string) => void;
 };
 declare global {
   interface Window {
@@ -20,7 +19,6 @@ declare global {
 const SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 let loading: Promise<TurnstileApi> | null = null;
 let widgetId: string | null = null;
-let pending: { resolve: (t: string) => void; reject: (e: Error) => void } | null = null;
 
 export function preloadTurnstile(): Promise<TurnstileApi> {
   if (loading) return loading;
@@ -40,36 +38,35 @@ export function preloadTurnstile(): Promise<TurnstileApi> {
   return loading;
 }
 
-/** Get a fresh single-use token. Shows a challenge only if Cloudflare needs one. */
+/**
+ * Get a fresh single-use token. A new widget is rendered for every send
+ * (in the composer being used), which is the most reliable way to get a
+ * new token. It only shows a challenge if Cloudflare needs one.
+ */
 export async function getTurnstileToken(siteKey: string, container: HTMLElement): Promise<string> {
   const ts = await preloadTurnstile();
-  if (!widgetId) {
+  if (widgetId) {
+    try {
+      ts.remove(widgetId);
+    } catch {
+      /* already gone */
+    }
+    widgetId = null;
+  }
+  return new Promise<string>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("turnstile timeout")), 30_000);
     widgetId = ts.render(container, {
       sitekey: siteKey,
-      execution: "execute",
       appearance: "interaction-only",
       theme: "dark",
       callback: (token: string) => {
-        pending?.resolve(token);
-        pending = null;
+        clearTimeout(timer);
+        resolve(token);
       },
       "error-callback": () => {
-        pending?.reject(new Error("turnstile"));
-        pending = null;
+        clearTimeout(timer);
+        reject(new Error("turnstile"));
       },
-      "expired-callback": () => ts.reset(widgetId!),
     });
-  } else {
-    ts.reset(widgetId);
-  }
-  return new Promise<string>((resolve, reject) => {
-    pending = { resolve, reject };
-    ts.execute(widgetId!);
-    setTimeout(() => {
-      if (pending) {
-        pending.reject(new Error("turnstile timeout"));
-        pending = null;
-      }
-    }, 30_000);
   });
 }

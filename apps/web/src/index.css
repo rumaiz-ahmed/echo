@@ -146,8 +146,17 @@
   transition: opacity var(--dur-expire) var(--ease), transform var(--dur-expire) var(--ease),
     filter var(--dur-expire) var(--ease);
 }
-.post[data-fading="true"] {
-  opacity: 0.55;
+/* Dims gently near the end. Color, not opacity, so text keeps AA contrast. */
+.post-body {
+  transition: color var(--dur-expire) var(--ease);
+}
+.post[data-fading="true"] > div > .post-body,
+.post[data-fading="true"] > .min-w-0 > .post-body {
+  color: #a8a8a8;
+}
+.post[data-fading="true"] [aria-hidden="true"] {
+  opacity: 0.5;
+  transition: opacity var(--dur-expire) var(--ease);
 }
 .post[data-leaving="true"] {
   opacity: 0;

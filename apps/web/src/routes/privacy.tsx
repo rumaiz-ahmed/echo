@@ -26,7 +26,7 @@ function Privacy() {
   return (
     <article className="pb-4">
       <h1 className="text-2xl font-semibold tracking-tight">Privacy and rules</h1>
-      <p className="mt-1 text-sm text-neutral-500">Last updated: December 10, 2026</p>
+      <p className="mt-1 text-sm text-muted-foreground">Last updated: December 10, 2026</p>
 
       <h2 className={H2}>The short version</h2>
       <ul className="mt-2 list-disc space-y-1 pl-5">

@@ -18,7 +18,7 @@ const EXIT_MS = 480;
  * Dims in the last 10 minutes. On expiry or report, it stays mounted while it
  * dissolves, then tells the list to close the gap.
  */
-function useLifecycle(expiresAt: number, onGone: () => void) {
+function useLifecycle(createdAt: number, expiresAt: number, onGone: () => void) {
   const now = useNow();
   const [reported, setReported] = useState(false);
   const left = expiresAt - now;
@@ -30,7 +30,9 @@ function useLifecycle(expiresAt: number, onGone: () => void) {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leaving]);
-  return { now, fading: left > 0 && left <= FADING_MS, leaving, report: () => setReported(true) };
+  // Last 10 minutes of a 4h post (or the last quarter of a shorter test lifetime).
+  const fadeWindow = Math.min(FADING_MS, (expiresAt - createdAt) / 4);
+  return { now, fading: left > 0 && left <= fadeWindow, leaving, report: () => setReported(true) };
 }
 
 function Meta({ createdAt, now }: { createdAt: number; now: number }) {
@@ -45,7 +47,7 @@ function Meta({ createdAt, now }: { createdAt: number; now: number }) {
 }
 
 function Reply({ reply, onGone }: { reply: PublicPost; onGone: (id: string) => void }) {
-  const { now, fading, leaving, report } = useLifecycle(reply.expiresAt, () => onGone(reply.id));
+  const { now, fading, leaving, report } = useLifecycle(reply.createdAt, reply.expiresAt, () => onGone(reply.id));
   return (
     <li className="post flex gap-3 py-2" data-fading={fading} data-leaving={leaving}>
       <Avatar size="sm" />
@@ -71,7 +73,7 @@ type Props = {
 };
 
 export const PostCard = memo(function PostCard({ post, enterIndex, onPosted, onGone }: Props) {
-  const { now, fading, leaving, report } = useLifecycle(post.expiresAt, () => onGone(post.id));
+  const { now, fading, leaving, report } = useLifecycle(post.createdAt, post.expiresAt, () => onGone(post.id));
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const n = post.replies.length;

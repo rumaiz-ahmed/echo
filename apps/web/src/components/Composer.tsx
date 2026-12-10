@@ -28,8 +28,9 @@ const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigat
 export function Composer({ parentId, placeholder, label, autoFocus, compact, onPosted, textareaRef }: Props) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
-  const [cleared, setCleared] = useState(0);
   const turnstileBox = useRef<HTMLDivElement>(null);
+  const ownRef = useRef<HTMLTextAreaElement>(null);
+  const boxRef = textareaRef ?? ownRef;
   const id = useId();
   const max = env.VITE_MAX_POST_LENGTH;
   const left = max - countChars(text);
@@ -54,14 +55,18 @@ export function Composer({ parentId, placeholder, label, autoFocus, compact, onP
     const r = await api.post(check.body, token, parentId);
     setSending(false);
     if (r.ok) {
-      setText("");
-      setCleared((n) => n + 1);
+      // Clear only what was sent; keep anything typed while it was sending.
+      setText((t) => (t === text ? "" : t));
+      // Short fade as the text clears. Same element, so focus stays put.
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        boxRef.current?.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+      }
       onPosted(r.data.post);
       toast(parentId ? "Reply posted" : "Posted", { duration: 2000 });
     } else {
       toast(messageFor(r.error), { id: "post-error" });
     }
-  }, [text, max, parentId, onPosted]);
+  }, [text, max, parentId, onPosted, boxRef]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -89,8 +94,7 @@ export function Composer({ parentId, placeholder, label, autoFocus, compact, onP
         </label>
         <Textarea
           id={id}
-          key={cleared}
-          ref={textareaRef}
+          ref={boxRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
@@ -103,7 +107,7 @@ export function Composer({ parentId, placeholder, label, autoFocus, compact, onP
           aria-describedby={`${id}-count ${id}-hint`}
           aria-invalid={left < 0 || undefined}
           className={cn(
-            "clear-fade post-body field-sizing-content resize-none rounded-none border-0 bg-transparent px-0 py-1 shadow-none placeholder:text-neutral-500 focus-visible:outline-none focus-visible:ring-0 md:text-[15.5px] dark:bg-transparent",
+            "post-body field-sizing-content resize-none rounded-none border-0 bg-transparent px-0 py-1 shadow-none placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-0 md:text-[15.5px] dark:bg-transparent",
             compact ? "min-h-9" : "min-h-14",
           )}
         />
