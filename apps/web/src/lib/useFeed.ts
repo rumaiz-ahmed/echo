@@ -1,8 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { startTransition, useCallback, useEffect, useRef, useState } from "react";
+import { notify } from "./toast";
 import type { FeedPost, PublicPost } from "@echo/core";
 import { api } from "./api";
 import { env } from "./env";
@@ -23,18 +23,24 @@ export function useFeed() {
   const hidden = useRef(new Set<string>());
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
+  const loaded = useRef(false);
   const load = useCallback(async () => {
-    const r = await api.feed();
+    const r = await api.feed(!loaded.current);
+    loaded.current = true;
     if (r.ok) {
-      setOffset(r.data.now - Date.now());
-      setPosts(withoutHidden(r.data.posts, hidden.current));
-      setStatus("ready");
-      if (failing.current) toast("Back online", { id: "feed-status" });
+      const fresh = withoutHidden(r.data.posts, hidden.current);
+      // Feed updates are not urgent: let typing and taps win.
+      startTransition(() => {
+        setOffset(r.data.now - Date.now());
+        setPosts(fresh);
+        setStatus("ready");
+      });
+      if (failing.current) notify("Back online", { id: "feed-status" });
       failing.current = false;
     } else {
       setStatus((s) => (s === "loading" ? "error" : s));
       if (!failing.current) {
-        toast(r.error.error === "offline" ? messageFor(r.error) : "Couldn't refresh feed. Trying again…", {
+        notify(r.error.error === "offline" ? messageFor(r.error) : "Couldn't refresh feed. Trying again…", {
           id: "feed-status",
         });
       }
@@ -56,7 +62,7 @@ export function useFeed() {
       else clearTimeout(timer.current);
     };
     const onOffline = () => {
-      toast(messageFor({ error: "offline" }), { id: "feed-status" });
+      notify(messageFor({ error: "offline" }), { id: "feed-status" });
       failing.current = true;
     };
     void tick();

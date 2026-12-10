@@ -2,7 +2,6 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 @import "tailwindcss";
-@import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -244,6 +243,37 @@
 @keyframes shimmer {
   to {
     transform: translateX(100%);
+  }
+}
+
+/* Dialog: backdrop fades, card settles in with the spring. */
+.dialog-overlay[data-state="open"] {
+  animation: fade-only var(--dur) var(--ease);
+}
+.dialog-overlay[data-state="closed"] {
+  animation: fade-out var(--dur-fast) var(--ease) both;
+}
+.dialog-content[data-state="open"] {
+  animation: dialog-in var(--spring-dur) var(--spring);
+}
+.dialog-content[data-state="closed"] {
+  animation: dialog-out var(--dur-fast) var(--ease) both;
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
   }
 }
 

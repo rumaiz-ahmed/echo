@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { Outlet, createRootRoute } from "@tanstack/react-router";
-import { Toaster } from "@/components/ui/sonner";
+import { ToastHost } from "@/lib/toast";
 import { Footer } from "@/components/Footer";
 import { TopBar } from "@/components/TopBar";
 
@@ -16,16 +16,11 @@ export const Route = createRootRoute({
         Skip to content
       </a>
       <TopBar />
-      <main id="main" className="mx-auto w-full max-w-xl flex-1 px-4 pt-5">
+      <main id="main" className="mx-auto min-h-[calc(100dvh-3.5rem)] w-full max-w-xl flex-1 px-4 pt-5">
         <Outlet />
       </main>
       <Footer />
-      <Toaster
-        position="bottom-center"
-        offset={16}
-        mobileOffset={16}
-        toastOptions={{ classNames: { toast: "!rounded-2xl !border-neutral-800 !bg-neutral-900 !text-[14px] !text-white" } }}
-      />
+      <ToastHost />
     </div>
   ),
   notFoundComponent: () => (

@@ -12,7 +12,13 @@ export default defineConfig(({ mode }) => {
   // Fail the build early, with a clear message, if a public variable is missing.
   parseClientEnv(loadEnv(mode, process.cwd(), "VITE_"));
   return {
-    plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), tailwindcss()],
+    plugins: [tanstackRouter({
+        target: "react",
+        autoCodeSplitting: true,
+        // The home page is what everyone sees first: keep it in the main bundle
+        // so it doesn't wait for a second request. Other routes stay lazy.
+        codeSplittingOptions: { splitBehavior: ({ routeId }) => (routeId === "/" ? [] : undefined) },
+      }), react(), tailwindcss()],
     resolve: { alias: { "@": path.resolve(import.meta.dirname, "./src") } },
     server: {
       port: 5173,

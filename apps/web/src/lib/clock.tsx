@@ -1,19 +1,43 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 
-/** One shared ticking clock for every countdown (cheap, and no flicker). */
-const ClockContext = createContext<number>(Date.now());
+/**
+ * One shared clock (server-corrected) that ticks every second.
+ * Components read it through a selector and only re-render when the value
+ * they show changes (e.g. "fades in 3h 12m" changes once a minute), so a
+ * full feed is not re-rendered every second.
+ */
+let offset = 0;
+let now = Date.now();
+const listeners = new Set<() => void>();
+let timer: ReturnType<typeof setInterval> | undefined;
 
-export function ClockProvider({ offset, children }: { offset: number; children: ReactNode }) {
-  const [now, setNow] = useState(() => Date.now() + offset);
-  useEffect(() => {
-    setNow(Date.now() + offset);
-    const id = setInterval(() => setNow(Date.now() + offset), 1000);
-    return () => clearInterval(id);
-  }, [offset]);
-  return <ClockContext.Provider value={now}>{children}</ClockContext.Provider>;
+function tick() {
+  now = Date.now() + offset;
+  listeners.forEach((l) => l());
+}
+function subscribe(l: () => void) {
+  listeners.add(l);
+  if (!timer) timer = setInterval(tick, 1000);
+  return () => {
+    listeners.delete(l);
+    if (listeners.size === 0) {
+      clearInterval(timer);
+      timer = undefined;
+    }
+  };
 }
 
-export const useNow = () => useContext(ClockContext);
+export function useClock<T>(select: (now: number) => T): T {
+  return useSyncExternalStore(subscribe, () => select(now));
+}
+
+export function ClockProvider({ offset: o, children }: { offset: number; children: ReactNode }) {
+  useEffect(() => {
+    offset = o;
+    tick();
+  }, [o]);
+  return <>{children}</>;
+}

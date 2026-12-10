@@ -7,7 +7,7 @@ import { env } from "@/lib/env";
 
 export function OpenSourceButton() {
   return (
-    <Button asChild variant="outline" size="sm" className="lift press rounded-full border-neutral-700 bg-black px-3 hover:bg-black">
+    <Button asChild variant="outline" size="sm" className="lift press rounded-full! border-neutral-700! bg-black! px-3 hover:bg-black!">
       <a
         href={env.VITE_REPO_URL}
         target="_blank"

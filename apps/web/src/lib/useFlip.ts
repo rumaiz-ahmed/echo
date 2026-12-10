@@ -27,6 +27,16 @@ export function useFlip(container: RefObject<HTMLElement | null>, deps: unknown[
   useLayoutEffect(() => {
     const el = container.current;
     if (!el) return;
+    if (last.current.size === 0) {
+      // First render: nothing to animate. Record positions after paint so we
+      // don't force an extra layout while the page is booting.
+      const id = requestAnimationFrame(() => {
+        const m = new Map<string, number>();
+        el.querySelectorAll<HTMLElement>(":scope > [data-flip-id]").forEach((i) => m.set(i.dataset.flipId!, i.offsetTop));
+        last.current = m;
+      });
+      return () => cancelAnimationFrame(id);
+    }
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const items = Array.from(el.querySelectorAll<HTMLElement>(":scope > [data-flip-id]"));
     const next = new Map<string, number>();

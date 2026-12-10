@@ -14,3 +14,4 @@ test-results/
 *.log
 worker-configuration.d.ts
 .review/
+.lighthouseci/

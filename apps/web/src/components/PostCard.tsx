@@ -3,13 +3,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import { memo, useEffect, useId, useState, type CSSProperties } from "react";
-import { FADING_MS, formatAge, type FeedPost, type PublicPost } from "@echo/core";
-import { useNow } from "@/lib/clock";
+import { FADING_MS, countdownLabel, countdownLongLabel, formatAge, type FeedPost, type PublicPost } from "@echo/core";
+import { useClock } from "@/lib/clock";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./Avatar";
 import { ReplyIcon } from "./icons";
 import { Composer } from "./Composer";
-import { Countdown } from "./Countdown";
 import { ReportButton } from "./ReportButton";
 
 const EXIT_MS = 480;
@@ -19,10 +18,15 @@ const EXIT_MS = 480;
  * dissolves, then tells the list to close the gap.
  */
 function useLifecycle(createdAt: number, expiresAt: number, onGone: () => void) {
-  const now = useNow();
+  // Last 10 minutes of a 4h post (or the last quarter of a shorter test lifetime).
+  const fadeWindow = Math.min(FADING_MS, (expiresAt - createdAt) / 4);
+  // 0 = live, 1 = fading, 2 = expired. Re-renders only when this changes.
+  const phase = useClock((now) => {
+    const left = expiresAt - now;
+    return left <= 0 ? 2 : left <= fadeWindow ? 1 : 0;
+  });
   const [reported, setReported] = useState(false);
-  const left = expiresAt - now;
-  const leaving = reported || left <= 0;
+  const leaving = reported || phase === 2;
   useEffect(() => {
     if (!leaving) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -30,35 +34,50 @@ function useLifecycle(createdAt: number, expiresAt: number, onGone: () => void) 
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leaving]);
-  // Last 10 minutes of a 4h post (or the last quarter of a shorter test lifetime).
-  const fadeWindow = Math.min(FADING_MS, (expiresAt - createdAt) / 4);
-  return { now, fading: left > 0 && left <= fadeWindow, leaving, report: () => setReported(true) };
+  return { fading: phase === 1, leaving, report: () => setReported(true) };
 }
 
-function Meta({ createdAt, now }: { createdAt: number; now: number }) {
+/** Calm countdown. Text changes once a minute; screen readers get the long form. */
+function Countdown({ expiresAt }: { expiresAt: number }) {
+  const short = useClock((now) => countdownLabel(expiresAt - now));
+  const long = useClock((now) => countdownLongLabel(expiresAt - now));
+  return (
+    <time
+      dateTime={new Date(expiresAt).toISOString()}
+      aria-label={long}
+      title={long}
+      className="text-[13px] tabular-nums text-muted-foreground"
+    >
+      {short}
+    </time>
+  );
+}
+
+function Meta({ createdAt }: { createdAt: number }) {
+  const age = useClock((now) => formatAge(now - createdAt));
   return (
     <div className="flex min-w-0 items-baseline gap-1.5">
       <span className="text-[15px] font-semibold leading-tight">Anonymous</span>
       <time dateTime={new Date(createdAt).toISOString()} className="text-[14px] text-muted-foreground">
-        {formatAge(now - createdAt)}
+        {age}
       </time>
     </div>
   );
 }
 
 function Reply({ reply, onGone }: { reply: PublicPost; onGone: (id: string) => void }) {
-  const { now, fading, leaving, report } = useLifecycle(reply.createdAt, reply.expiresAt, () => onGone(reply.id));
+  const { fading, leaving, report } = useLifecycle(reply.createdAt, reply.expiresAt, () => onGone(reply.id));
   return (
     <li className="post flex gap-3 py-2" data-fading={fading} data-leaving={leaving}>
       <Avatar size="sm" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <Meta createdAt={reply.createdAt} now={now} />
+          <Meta createdAt={reply.createdAt} />
           <ReportButton id={reply.id} kind="reply" onReported={report} />
         </div>
         <p className="post-body whitespace-pre-wrap break-words">{reply.body}</p>
         <div className="mt-1">
-          <Countdown expiresAt={reply.expiresAt} now={now} />
+          <Countdown expiresAt={reply.expiresAt} />
         </div>
       </div>
     </li>
@@ -73,7 +92,7 @@ type Props = {
 };
 
 export const PostCard = memo(function PostCard({ post, enterIndex, onPosted, onGone }: Props) {
-  const { now, fading, leaving, report } = useLifecycle(post.createdAt, post.expiresAt, () => onGone(post.id));
+  const { fading, leaving, report } = useLifecycle(post.createdAt, post.expiresAt, () => onGone(post.id));
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const n = post.replies.length;
@@ -93,7 +112,7 @@ export const PostCard = memo(function PostCard({ post, enterIndex, onPosted, onG
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <Meta createdAt={post.createdAt} now={now} />
+          <Meta createdAt={post.createdAt} />
           <ReportButton id={post.id} kind="post" onReported={report} />
         </div>
         <p className="post-body whitespace-pre-wrap break-words">{post.body}</p>
@@ -109,7 +128,7 @@ export const PostCard = memo(function PostCard({ post, enterIndex, onPosted, onG
             <ReplyIcon className="size-[18px]" aria-hidden="true" />
             <span className="tabular-nums">{n > 0 ? n : open ? "" : "Reply"}</span>
           </button>
-          <Countdown expiresAt={post.expiresAt} now={now} />
+          <Countdown expiresAt={post.expiresAt} />
         </div>
         <div id={panelId} className="reveal" data-open={open} inert={!open}>
           <div className="reveal-inner">

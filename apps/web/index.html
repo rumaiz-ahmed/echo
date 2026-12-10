@@ -12,6 +12,8 @@
     <meta property="og:type" content="website" />
     <meta name="referrer" content="no-referrer" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- Start loading the feed in parallel with the scripts (picked up by the first fetch). -->
+    <link rel="preload" href="/api/feed" as="fetch" crossorigin="anonymous" />
   </head>
   <body>
     <div id="root"></div>

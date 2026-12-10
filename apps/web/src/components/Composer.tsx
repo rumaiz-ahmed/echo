@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { useCallback, useId, useRef, useState, type KeyboardEvent } from "react";
-import { toast } from "sonner";
+import { notify } from "@/lib/toast";
 import { checkBody, countChars, type PublicPost } from "@echo/core";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -40,7 +40,7 @@ export function Composer({ parentId, placeholder, label, autoFocus, compact, onP
   const send = useCallback(async () => {
     const check = checkBody(text, max);
     if (!check.ok) {
-      toast(messageFor({ error: check.reason }));
+      notify(messageFor({ error: check.reason }));
       return;
     }
     setSending(true);
@@ -49,7 +49,7 @@ export function Composer({ parentId, placeholder, label, autoFocus, compact, onP
       token = await getTurnstileToken(env.VITE_TURNSTILE_SITE_KEY, turnstileBox.current!);
     } catch {
       setSending(false);
-      toast(messageFor({ error: navigator.onLine ? "human_check_failed" : "offline" }));
+      notify(messageFor({ error: navigator.onLine ? "human_check_failed" : "offline" }));
       return;
     }
     const r = await api.post(check.body, token, parentId);
@@ -62,9 +62,9 @@ export function Composer({ parentId, placeholder, label, autoFocus, compact, onP
         boxRef.current?.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
       }
       onPosted(r.data.post);
-      toast(parentId ? "Reply posted" : "Posted", { duration: 2000 });
+      notify(parentId ? "Reply posted" : "Posted", { duration: 2000 });
     } else {
-      toast(messageFor(r.error), { id: "post-error" });
+      notify(messageFor(r.error), { id: "post-error" });
     }
   }, [text, max, parentId, onPosted, boxRef]);
 
@@ -107,8 +107,8 @@ export function Composer({ parentId, placeholder, label, autoFocus, compact, onP
           aria-describedby={`${id}-count ${id}-hint`}
           aria-invalid={left < 0 || undefined}
           className={cn(
-            "post-body field-sizing-content resize-none rounded-none border-0 bg-transparent px-0 py-1 shadow-none placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-0 md:text-[15.5px] dark:bg-transparent",
-            compact ? "min-h-9" : "min-h-14",
+            "post-body field-sizing-content resize-none rounded-none! border-0! bg-transparent! px-0! py-1! shadow-none! placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-0! text-[15.5px]! dark:bg-transparent",
+            compact ? "min-h-9!" : "min-h-14!",
           )}
         />
         <div ref={turnstileBox} className="empty:hidden" />
@@ -139,7 +139,7 @@ export function Composer({ parentId, placeholder, label, autoFocus, compact, onP
               type="submit"
               disabled={!canSend}
               size="sm"
-              className="press min-w-20 rounded-full px-5 text-[15px] font-semibold disabled:bg-neutral-800 disabled:text-neutral-400 disabled:opacity-100"
+              className="press min-w-20 rounded-full! px-5! text-[15px]! font-semibold! disabled:bg-neutral-800! disabled:text-neutral-400! disabled:opacity-100!"
             >
               {sending ? `${verb}ing…` : verb}
             </Button>

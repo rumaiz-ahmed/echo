@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import type { FeedPost, PublicPost } from "@echo/core";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useFlip } from "@/lib/useFlip";
@@ -22,7 +22,21 @@ type Props = {
   onSeed: (prompt: string) => void;
 };
 
+const FIRST = 10; // rendered right away
+const PAGE = 30; // then filled in when the browser is idle, and per "Show more"
+
 export function Feed({ posts, status, onPosted, onGone, onSeed }: Props) {
+  // Render a few posts first so the page is ready fast, then the rest in the
+  // background. Long feeds get a "Show more" button to keep the page light.
+  const [limit, setLimit] = useState(FIRST);
+  useEffect(() => {
+    if (status !== "ready" || limit >= PAGE) return;
+    const idle = window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 200));
+    const cancel = window.cancelIdleCallback ?? clearTimeout;
+    const id = idle(() => startTransition(() => setLimit(PAGE)));
+    return () => cancel(id as number);
+  }, [status, limit]);
+  const visible = posts.length > limit ? posts.slice(0, limit) : posts;
   const list = useRef<HTMLOListElement>(null);
   const seen = useRef<Set<string> | null>(null);
   const [announce, setAnnounce] = useState("");
@@ -48,11 +62,11 @@ export function Feed({ posts, status, onPosted, onGone, onSeed }: Props) {
       <div className="flex flex-col divide-y divide-border" aria-busy="true" aria-label="Loading posts">
         {[0, 1, 2].map((i) => (
           <div key={i} className="shimmer flex gap-3 py-4">
-            <Skeleton className="size-9 shrink-0 rounded-full bg-neutral-900" />
+            <Skeleton className="size-9 shrink-0 rounded-full! bg-neutral-900!" />
             <div className="flex-1">
-              <Skeleton className="h-3.5 w-24 bg-neutral-900" />
-              <Skeleton className="mt-3 h-3.5 w-11/12 bg-neutral-900" />
-              <Skeleton className="mt-2 h-3.5 w-7/12 bg-neutral-900" />
+              <Skeleton className="h-3.5 w-24 bg-neutral-900!" />
+              <Skeleton className="mt-3 h-3.5 w-11/12 bg-neutral-900!" />
+              <Skeleton className="mt-2 h-3.5 w-7/12 bg-neutral-900!" />
             </div>
           </div>
         ))}
@@ -88,12 +102,23 @@ export function Feed({ posts, status, onPosted, onGone, onSeed }: Props) {
         </div>
       ) : (
         <ol ref={list} className="flex flex-col divide-y divide-border">
-          {posts.map((p) => (
+          {visible.map((p) => (
             <li key={p.id} data-flip-id={p.id}>
               <PostCard post={p} enterIndex={fresh.get(p.id) ?? null} onPosted={onPosted} onGone={onGone} />
             </li>
           ))}
         </ol>
+      )}
+      {posts.length > limit && limit >= PAGE && (
+        <div className="flex justify-center py-4">
+          <button
+            type="button"
+            onClick={() => setLimit((l) => l + PAGE)}
+            className="press min-h-11 rounded-full border border-neutral-800 px-5 text-[14px] text-neutral-200 hover:border-neutral-500 hover:text-white"
+          >
+            Show more posts
+          </button>
+        </div>
       )}
     </section>
   );

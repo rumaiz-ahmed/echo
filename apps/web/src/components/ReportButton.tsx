@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { Suspense, lazy, useRef, useState } from "react";
-import { toast } from "sonner";
+import { notify } from "@/lib/toast";
 import { api } from "@/lib/api";
 import { messageFor } from "@/lib/messages";
 import { MoreIcon } from "./icons";
@@ -20,9 +20,9 @@ export function ReportButton({ id, kind, onReported }: { id: string; kind: "post
     const r = await api.report(id);
     if (r.ok || r.error.error === "not_found") {
       onReported();
-      toast("Thanks for letting us know. We hid it for now.");
+      notify("Thanks for letting us know. We hid it for now.");
     } else {
-      toast(messageFor(r.error));
+      notify(messageFor(r.error));
     }
   };
 

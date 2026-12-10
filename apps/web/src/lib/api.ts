@@ -13,7 +13,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<Result<T>> {
     const res = await fetch(path, {
       ...init,
       headers: init?.body ? { "content-type": "application/json" } : undefined,
-      cache: "no-store",
+      // The first feed load reuses the <link rel=preload> request from index.html.
+      cache: init?.cache ?? "no-store",
     });
     const data = (await res.json().catch(() => null)) as unknown;
     if (res.ok && data) return { ok: true, data: data as T };
@@ -25,7 +26,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<Result<T>> {
 }
 
 export const api = {
-  feed: () => call<FeedResponse>("/api/feed"),
+  feed: (first = false) => call<FeedResponse>("/api/feed", first ? { cache: "default" } : undefined),
   post: (body: string, turnstileToken: string, parentId?: string) =>
     call<{ post: PublicPost }>("/api/posts", {
       method: "POST",

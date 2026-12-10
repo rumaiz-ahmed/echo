@@ -24,7 +24,7 @@ export default function ReportDialog({ open, onOpenChange, kind, onConfirm, retu
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent
-        className="sheet max-w-sm border-neutral-800 bg-neutral-950"
+        className="sheet border-neutral-800! bg-neutral-950! sm:max-w-sm!"
         onCloseAutoFocus={(e) => {
           // Our trigger is outside Radix, so hand focus back to it ourselves.
           const el = returnFocusTo();
@@ -41,8 +41,8 @@ export default function ReportDialog({ open, onOpenChange, kind, onConfirm, retu
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel className="press min-h-11 rounded-full">Cancel</AlertDialogCancel>
-          <AlertDialogAction className="press min-h-11 rounded-full font-semibold" onClick={onConfirm}>
+          <AlertDialogCancel className="press min-h-11 rounded-full!">Cancel</AlertDialogCancel>
+          <AlertDialogAction className="press min-h-11 rounded-full! font-semibold!" onClick={onConfirm}>
             Report
           </AlertDialogAction>
         </AlertDialogFooter>
