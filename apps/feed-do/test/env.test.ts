@@ -11,6 +11,7 @@ const good = {
   REPORT_HIDE_THRESHOLD: "3",
   RATE_MIN_INTERVAL_MS: "10000",
   RATE_MAX_PER_HOUR: "30",
+  REPORT_MAX_PER_HOUR: "20",
 };
 
 describe("feed env", () => {

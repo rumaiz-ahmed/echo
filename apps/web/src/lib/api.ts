@@ -32,6 +32,6 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ body, turnstileToken, parentId }),
     }),
-  report: (id: string) =>
-    call<{ hidden: boolean }>("/api/report", { method: "POST", body: JSON.stringify({ id }) }),
+  report: (id: string, turnstileToken: string) =>
+    call<{ hidden: boolean }>("/api/report", { method: "POST", body: JSON.stringify({ id, turnstileToken }) }),
 };

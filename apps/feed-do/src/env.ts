@@ -16,6 +16,7 @@ export function parseFeedEnv(runtimeEnv: Record<string, unknown>) {
       REPORT_HIDE_THRESHOLD: int(1, 100),
       RATE_MIN_INTERVAL_MS: int(0, 3_600_000),
       RATE_MAX_PER_HOUR: int(1, 10_000),
+      REPORT_MAX_PER_HOUR: int(1, 10_000),
       // Test-only short lifetime. Refused in production (see below).
       TEST_TTL_MS: int(1_000, 86_400_000).optional(),
     },

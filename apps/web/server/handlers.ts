@@ -1,8 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { checkBody, hashIp, isPostId } from "@echo/core";
-import { serverEnv } from "./env";
+import { checkBody, hashIpPair, isPostId } from "@echo/core";
+import { serverEnv, type ServerEnv } from "./env";
 import { feedStub, relay } from "./feed";
 import { clientIp, fail, readJson } from "./http";
 import { verifyTurnstile } from "./turnstile";
@@ -28,33 +28,36 @@ export async function createPost({ request, env }: Ctx, fetcher: typeof fetch = 
   if (data.parentId !== undefined && data.parentId !== null && !isPostId(data.parentId)) {
     return fail("bad_request", 400);
   }
-  const human =
-    (cfg.ENVIRONMENT !== "production" && cfg.TURNSTILE_TEST_BYPASS === "true") ||
-    (await verifyTurnstile(data.turnstileToken, cfg.TURNSTILE_SECRET_KEY, fetcher));
-  if (!human) {
-    return fail("human_check_failed", 403);
-  }
+  if (!(await isHuman(data.turnstileToken, cfg, fetcher))) return fail("human_check_failed", 403);
 
-  const ipHash = await hashIp(clientIp(request), cfg.IP_HASH_SALT, Date.now());
+  const { current: ipHash, previous: prevIpHash } = await hashIpPair(clientIp(request), cfg.IP_HASH_SALT, Date.now());
   const res = await feedStub(env).fetch("https://feed/post", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ body: check.body, parentId: data.parentId ?? null, ipHash }),
+    body: JSON.stringify({ body: check.body, parentId: data.parentId ?? null, ipHash, prevIpHash }),
   });
   return relay(res);
 }
 
-export async function report({ request, env }: Ctx): Promise<Response> {
+export async function report({ request, env }: Ctx, fetcher: typeof fetch = fetch): Promise<Response> {
   const cfg = serverEnv(env);
   const data = await readJson(request);
   if (!data || !isPostId(data.id)) return fail("bad_request", 400);
-  const ipHash = await hashIp(clientIp(request), cfg.IP_HASH_SALT, Date.now());
+  // Reports hide posts for everyone, so they need the same human check as posting.
+  if (!(await isHuman(data.turnstileToken, cfg, fetcher))) return fail("human_check_failed", 403);
+  const { current: ipHash, previous: prevIpHash } = await hashIpPair(clientIp(request), cfg.IP_HASH_SALT, Date.now());
   const res = await feedStub(env).fetch("https://feed/report", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ id: data.id, ipHash }),
+    body: JSON.stringify({ id: data.id, ipHash, prevIpHash }),
   });
   return relay(res);
+}
+
+/** Turnstile check, skipped only by the local test bypass (refused in production by the env schema). */
+async function isHuman(token: unknown, cfg: ServerEnv, fetcher: typeof fetch): Promise<boolean> {
+  if (cfg.ENVIRONMENT !== "production" && cfg.TURNSTILE_TEST_BYPASS === "true") return true;
+  return verifyTurnstile(token, cfg.TURNSTILE_SECRET_KEY, fetcher);
 }
 
 /**

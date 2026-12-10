@@ -78,6 +78,12 @@ export class Feed extends DurableObject<Env> {
       );
       CREATE INDEX IF NOT EXISTS rate_events_ip_ts ON rate_events (ip_hash, ts);
       CREATE INDEX IF NOT EXISTS rate_events_ts ON rate_events (ts);
+      CREATE TABLE IF NOT EXISTS report_events (
+        ip_hash TEXT NOT NULL,
+        ts INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS report_events_ip_ts ON report_events (ip_hash, ts);
+      CREATE INDEX IF NOT EXISTS report_events_ts ON report_events (ts);
     `);
   }
 
@@ -130,11 +136,15 @@ export class Feed extends DurableObject<Env> {
 
   // ---------- writes ----------
 
-  async createPost(input: { body: unknown; parentId?: unknown; ipHash: unknown }): Promise<PostResult> {
+  async createPost(input: {
+    body: unknown;
+    parentId?: unknown;
+    ipHash: unknown;
+    prevIpHash?: unknown;
+  }): Promise<PostResult> {
     const now = this.now();
-    if (typeof input.ipHash !== "string" || !/^[0-9a-f]{64}$/.test(input.ipHash)) {
-      return { ok: false, status: 400, error: { error: "bad_request" } };
-    }
+    const hashes = identity(input.ipHash, input.prevIpHash);
+    if (!hashes) return { ok: false, status: 400, error: { error: "bad_request" } };
     const check = checkBody(input.body, this.cfg.MAX_POST_LENGTH);
     if (!check.ok) return { ok: false, status: 400, error: { error: check.reason } };
 
@@ -157,7 +167,7 @@ export class Feed extends DurableObject<Env> {
       expiresAt = Math.min(expiresAt, parent.expires_at);
     }
 
-    const wait = this.rateLimitWait(input.ipHash, now);
+    const wait = this.rateLimitWait(hashes, now);
     if (wait > 0) return { ok: false, status: 429, error: { error: "rate_limited", retryAfterMs: wait } };
 
     const live = this.sql
@@ -174,7 +184,7 @@ export class Feed extends DurableObject<Env> {
       now,
       expiresAt,
     );
-    this.sql.exec("INSERT INTO rate_events (ip_hash, ts) VALUES (?, ?)", input.ipHash, now);
+    this.sql.exec("INSERT INTO rate_events (ip_hash, ts) VALUES (?, ?)", hashes[0], now);
     await this.armAlarm();
     return {
       ok: true,
@@ -182,39 +192,64 @@ export class Feed extends DurableObject<Env> {
     };
   }
 
-  async report(input: { id: unknown; ipHash: unknown }): Promise<ReportResult> {
+  async report(input: { id: unknown; ipHash: unknown; prevIpHash?: unknown }): Promise<ReportResult> {
     const now = this.now();
-    if (!isPostId(input.id) || typeof input.ipHash !== "string" || !/^[0-9a-f]{64}$/.test(input.ipHash)) {
+    const hashes = identity(input.ipHash, input.prevIpHash);
+    if (!isPostId(input.id) || !hashes) {
       return { ok: false, status: 400, error: { error: "bad_request" } };
     }
     const post = this.sql
       .exec<{ report_count: number }>("SELECT report_count FROM posts WHERE id = ? AND expires_at > ?", input.id, now)
       .toArray()[0];
     if (!post) return { ok: false, status: 404, error: { error: "not_found" } };
-    const inserted = this.sql.exec(
-      "INSERT OR IGNORE INTO reports (post_id, ip_hash) VALUES (?, ?)",
-      input.id,
-      input.ipHash,
-    ).rowsWritten;
-    let count = post.report_count;
-    if (inserted > 0) {
-      count = this.sql
-        .exec<{ report_count: number }>(
-          "UPDATE posts SET report_count = report_count + 1 WHERE id = ? RETURNING report_count",
+
+    // One person counts once, also across UTC midnight (today's or yesterday's hash).
+    const already =
+      this.sql
+        .exec<{ n: number }>(
+          `SELECT COUNT(*) AS n FROM reports WHERE post_id = ? AND ip_hash IN (${marks(hashes)})`,
           input.id,
+          ...hashes,
         )
-        .one().report_count;
+        .one().n > 0;
+    if (already) return { ok: true, hidden: post.report_count >= this.cfg.REPORT_HIDE_THRESHOLD };
+
+    // A limit on reports per person, like the one on posts.
+    const recent = this.sql
+      .exec<{ n: number; first: number | null }>(
+        `SELECT COUNT(*) AS n, MIN(ts) AS first FROM report_events WHERE ip_hash IN (${marks(hashes)}) AND ts > ?`,
+        ...hashes,
+        now - HOUR,
+      )
+      .one();
+    if (recent.n >= this.cfg.REPORT_MAX_PER_HOUR && recent.first !== null) {
+      return {
+        ok: false,
+        status: 429,
+        error: { error: "rate_limited", retryAfterMs: Math.max(1, recent.first + HOUR - now) },
+      };
     }
+
+    this.sql.exec("INSERT INTO reports (post_id, ip_hash) VALUES (?, ?)", input.id, hashes[0]);
+    this.sql.exec("INSERT INTO report_events (ip_hash, ts) VALUES (?, ?)", hashes[0], now);
+    await this.armAlarm();
+    const count = this.sql
+      .exec<{ report_count: number }>(
+        "UPDATE posts SET report_count = report_count + 1 WHERE id = ? RETURNING report_count",
+        input.id,
+      )
+      .one().report_count;
     return { ok: true, hidden: count >= this.cfg.REPORT_HIDE_THRESHOLD };
   }
 
-  /** Milliseconds this hashed IP must wait, or 0. */
-  rateLimitWait(ipHash: string, now: number): number {
+  /** Milliseconds this person (today's or yesterday's hash) must wait, or 0. */
+  rateLimitWait(ipHashes: string | string[], now: number): number {
+    const hashes = Array.isArray(ipHashes) ? ipHashes : [ipHashes];
     const row = this.sql
       .exec<{ last: number | null; n: number; first: number | null }>(
         `SELECT MAX(ts) AS last, COUNT(*) AS n, MIN(ts) AS first
-         FROM rate_events WHERE ip_hash = ? AND ts > ?`,
-        ipHash,
+         FROM rate_events WHERE ip_hash IN (${marks(hashes)}) AND ts > ?`,
+        ...hashes,
         now - HOUR,
       )
       .one();
@@ -237,6 +272,7 @@ export class Feed extends DurableObject<Env> {
         `SELECT MIN(t) AS next FROM (
            SELECT MIN(expires_at) AS t FROM posts
            UNION ALL SELECT MIN(ts) + ${HOUR} AS t FROM rate_events
+           UNION ALL SELECT MIN(ts) + ${HOUR} AS t FROM report_events
          )`,
       )
       .one();
@@ -260,6 +296,7 @@ export class Feed extends DurableObject<Env> {
     );
     this.sql.exec("DELETE FROM reports WHERE post_id NOT IN (SELECT id FROM posts)");
     this.sql.exec("DELETE FROM rate_events WHERE ts <= ?", now - HOUR);
+    this.sql.exec("DELETE FROM report_events WHERE ts <= ?", now - HOUR);
   }
 
   // ---------- internal HTTP (reachable only through the binding) ----------
@@ -283,6 +320,19 @@ export class Feed extends DurableObject<Env> {
     }
   }
 }
+
+const HASH_RE = /^[0-9a-f]{64}$/;
+
+/** Today's hash, plus yesterday's when given. Null if malformed. */
+function identity(ipHash: unknown, prevIpHash: unknown): string[] | null {
+  if (typeof ipHash !== "string" || !HASH_RE.test(ipHash)) return null;
+  if (prevIpHash === undefined || prevIpHash === null) return [ipHash];
+  if (typeof prevIpHash !== "string" || !HASH_RE.test(prevIpHash)) return null;
+  return prevIpHash === ipHash ? [ipHash] : [ipHash, prevIpHash];
+}
+
+/** "?, ?" placeholders for a fixed, code-controlled list (values stay parameterized). */
+const marks = (list: unknown[]) => list.map(() => "?").join(", ");
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {

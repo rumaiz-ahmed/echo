@@ -212,6 +212,43 @@ describe("reports", () => {
     expect(n).toBe(0);
   });
 
+  it("limits reports per person per hour", async () => {
+    const f = freshFeed(); // test limit: 5 reports per hour, cap 5 live posts
+    const ids: string[] = [];
+    for (let i = 1; i <= 5; i++) ids.push((await post(f, `p${i}`, i)).id);
+    // One person reports all 5 posts: that uses up their hourly allowance.
+    for (const id of ids) expect((await f.run((x) => x.report({ id, ipHash: ip(50) }))).ok).toBe(true);
+    // Someone else can still report.
+    expect((await f.run((x) => x.report({ id: ids[0]!, ipHash: ip(51) }))).ok).toBe(true);
+    // A 6th report from the same person within the hour is refused.
+    const p6 = await f.run((x, s) => {
+      s.storage.sql.exec("DELETE FROM posts WHERE id = ?", ids[4]!);
+      return x.createPost({ body: "p6", ipHash: ip(60) });
+    });
+    if (!p6.ok) throw new Error("setup");
+    const over = await f.run((x) => x.report({ id: p6.post.id, ipHash: ip(50) }));
+    expect(over.ok ? "ok" : over.error.error).toBe("rate_limited");
+  });
+
+  it("counts a person once across UTC midnight (yesterday's hash)", async () => {
+    const f = freshFeed();
+    const p = await post(f, "post", 1);
+    await f.run((x) => x.report({ id: p.id, ipHash: ip(70) })); // yesterday's hash
+    // Next day: new hash ip(71), and yesterday's ip(70) passed along.
+    const again = await f.run((x) => x.report({ id: p.id, ipHash: ip(71), prevIpHash: ip(70) }));
+    expect(again.ok).toBe(true);
+    const n = await f.run((x, s) => s.storage.sql.exec<{ c: number }>("SELECT report_count c FROM posts").one().c);
+    expect(n).toBe(1);
+  });
+
+  it("applies the posting rate limit across UTC midnight too", async () => {
+    const f = freshFeed();
+    await post(f, "before midnight", 80);
+    f.advance(2_000);
+    const r = await f.run((x) => x.createPost({ body: "after", ipHash: ip(81), prevIpHash: ip(80) }));
+    expect(r.ok ? "ok" : r.error.error).toBe("rate_limited");
+  });
+
   it("returns not_found for missing posts", async () => {
     const f = freshFeed();
     const r = await f.run((x) => x.report({ id: crypto.randomUUID(), ipHash: ip(2) }));

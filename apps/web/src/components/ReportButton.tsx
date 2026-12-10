@@ -4,7 +4,9 @@
 import { Suspense, lazy, useRef, useState } from "react";
 import { notify } from "@/lib/toast";
 import { api } from "@/lib/api";
+import { env } from "@/lib/env";
 import { messageFor } from "@/lib/messages";
+import { getTurnstileToken, preloadTurnstile } from "@/lib/turnstile";
 import { MoreIcon } from "./icons";
 
 const load = () => import("./ReportDialog");
@@ -14,10 +16,18 @@ export function ReportButton({ id, kind, onReported }: { id: string; kind: "post
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const turnstileBox = useRef<HTMLDivElement>(null);
 
   const confirm = async () => {
     setOpen(false);
-    const r = await api.report(id);
+    let token: string;
+    try {
+      token = await getTurnstileToken(env.VITE_TURNSTILE_SITE_KEY, turnstileBox.current!);
+    } catch {
+      notify(messageFor({ error: navigator.onLine ? "human_check_failed" : "offline" }));
+      return;
+    }
+    const r = await api.report(id, token);
     if (r.ok || r.error.error === "not_found") {
       onReported();
       notify("Thanks for letting us know. We hid it for now.");
@@ -34,7 +44,10 @@ export function ReportButton({ id, kind, onReported }: { id: string; kind: "post
         aria-label={`Report this ${kind}`}
         aria-haspopup="dialog"
         title="Report"
-        onPointerDown={() => void load()}
+        onPointerDown={() => {
+          void load();
+          void preloadTurnstile().catch(() => {});
+        }}
         onFocus={() => void load()}
         onClick={() => {
           setMounted(true);
@@ -44,6 +57,7 @@ export function ReportButton({ id, kind, onReported }: { id: string; kind: "post
       >
         <MoreIcon className="size-5" />
       </button>
+      <div ref={turnstileBox} className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 empty:hidden" />
       {mounted && (
         <Suspense fallback={null}>
           <ReportDialog

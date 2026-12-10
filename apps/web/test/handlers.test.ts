@@ -76,17 +76,59 @@ describe("POST /api/posts", () => {
 });
 
 describe("POST /api/report", () => {
-  it("forwards a valid id with a hashed IP", async () => {
+  it("needs a human check, then forwards today's and yesterday's hash", async () => {
     const { env, calls } = fakeEnv();
     const id = crypto.randomUUID();
-    const res = await report({ request: req({ id }), env });
+    const res = await report({ request: req({ id, turnstileToken: "t" }), env }, passTurnstile);
     expect(res.status).toBe(201);
     expect(calls[0]!.path).toBe("/report");
-    expect((calls[0]!.body as { id: string }).id).toBe(id);
+    const sent = calls[0]!.body as { id: string; ipHash: string; prevIpHash: string };
+    expect(sent.id).toBe(id);
+    expect(sent.ipHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(sent.prevIpHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(sent.prevIpHash).not.toBe(sent.ipHash);
+  });
+  it("refuses a report without a valid Turnstile token", async () => {
+    const { env, calls } = fakeEnv();
+    const res = await report({ request: req({ id: crypto.randomUUID() }), env }, failTurnstile);
+    expect(res.status).toBe(403);
+    expect(calls).toHaveLength(0);
   });
   it("rejects a bad id", async () => {
     const { env } = fakeEnv();
-    expect((await report({ request: req({ id: "1 OR 1=1" }), env })).status).toBe(400);
+    expect((await report({ request: req({ id: "1 OR 1=1" }), env }, passTurnstile)).status).toBe(400);
+  });
+  it("treats addresses in one IPv6 /64 as the same reporter", async () => {
+    const { env, calls } = fakeEnv();
+    const id = crypto.randomUUID();
+    await report({ request: req({ id, turnstileToken: "t" }, { "cf-connecting-ip": "2001:db8:1:2::1" }), env }, passTurnstile);
+    await report({ request: req({ id, turnstileToken: "t" }, { "cf-connecting-ip": "2001:db8:1:2::abcd" }), env }, passTurnstile);
+    expect((calls[0]!.body as { ipHash: string }).ipHash).toBe((calls[1]!.body as { ipHash: string }).ipHash);
+  });
+});
+
+describe("body size limit", () => {
+  it("stops reading a chunked body past 8 KB without buffering it all", async () => {
+    const { env, calls } = fakeEnv();
+    let pulled = 0;
+    const big = new ReadableStream<Uint8Array>({
+      pull(c) {
+        pulled++;
+        if (pulled > 1000) return c.close();
+        c.enqueue(new TextEncoder().encode("x".repeat(1024)));
+      },
+    });
+    const request = new Request("https://echo.test/api/posts", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: big,
+      // @ts-expect-error Node needs this for a streamed request body
+      duplex: "half",
+    });
+    const res = await createPost({ request, env }, passTurnstile);
+    expect(res.status).toBe(400);
+    expect(pulled).toBeLessThan(20); // stopped early, did not read ~1 MB
+    expect(calls).toHaveLength(0);
   });
 });
 

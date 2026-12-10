@@ -22,6 +22,9 @@ export function cleanBody(raw: string): string {
     .normalize("NFC")
     .replace(/\r\n?/g, "\n")
     .replace(UNSAFE, "")
+    // At most 4 combining marks per character: enough for every real script
+    // and emoji (variation selectors, keycaps), not enough to draw over the page.
+    .replace(/(\p{M}{4})\p{M}+/gu, "$1")
     .replace(/\t/g, " ")
     .replace(/\n{3,}/g, "\n\n")
     .trim();

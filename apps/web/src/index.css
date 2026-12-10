@@ -108,6 +108,9 @@
   font-size: 0.96875rem; /* 15.5px */
   line-height: 1.45;
   letter-spacing: -0.003em;
+  /* Text can never paint outside its own post (e.g. stacked accent marks). */
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- material: frosted header with a soft scroll edge ---------- */
