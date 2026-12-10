@@ -16,7 +16,16 @@ test("empty feed shows seed prompts that fill the prompt", async ({ page }) => {
 test("offline shows a friendly toast, not raw errors", async ({ page, context }) => {
   await page.goto("/");
   await context.setOffline(true);
-  await expect(page.getByText("No internet connection")).toBeVisible();
+  await expect(page.getByText("No internet connection").first()).toBeVisible();
+  await expect(page.getByText("Something went wrong!")).toHaveCount(0);
+  await context.setOffline(false);
+});
+
+test("going offline right after load never crashes the page", async ({ page, context }) => {
+  await page.goto("/");
+  await context.setOffline(true); // before the toast code has been fetched
+  await expect(page.getByText("No internet connection").first()).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Write a post" })).toBeEditable();
   await context.setOffline(false);
 });
 
@@ -30,7 +39,7 @@ test("server errors show a friendly toast and keep the page usable", async ({ pa
 
 test("footer has the crisis line and privacy link", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("Nothing is saved. Posts vanish after 4 hours.")).toBeVisible();
+  await expect(page.getByText("Posts vanish after 4 hours. No accounts, no tracking.")).toBeVisible();
   await expect(page.getByRole("link", { name: "988" })).toHaveAttribute("href", "tel:988");
   await page.getByRole("link", { name: "privacy promise" }).click();
   await expect(page.getByRole("heading", { name: "Privacy and rules" })).toBeVisible();

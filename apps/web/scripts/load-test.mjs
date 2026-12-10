@@ -1,3 +1,6 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // Local load test. Run ONLY against the local stack (node scripts/serve-test-stack.mjs),
 // never against production. Two phases:
 //   1. Realistic: 200 readers polling every 15s (~13 req/s) + 20 posters (1 post / 10s each).

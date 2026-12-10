@@ -1,3 +1,6 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // Lighthouse CI: mobile emulation (Lighthouse default), median of 5 runs.
 // Budgets fail the build. Run `node scripts/serve-test-stack.mjs` first
 // (CI does this in a background step).

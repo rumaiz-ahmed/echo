@@ -31,27 +31,33 @@ function Privacy() {
       <h2 className={H2}>The short version</h2>
       <ul className="mt-2 list-disc space-y-1 pl-5">
         <li className={LI}>No accounts, no names, no emails.</li>
-        <li className={LI}>No tracking, no analytics, no ads, no cookies.</li>
-        <li className={LI}>Posts and replies are deleted for good 4 hours after they're created.</li>
+        <li className={LI}>No tracking, no analytics, no ads. Echo sets no cookies and stores nothing in your browser.</li>
+        <li className={LI}>Posts and replies are deleted 4 hours after they're created.</li>
       </ul>
 
       <h2 className={H2}>What happens to your posts</h2>
       <p className={P}>
-        Every post is deleted for good 4 hours after it's created. A reply disappears when the post it answers
-        disappears, so replies never last longer than their post. A post or reply may disappear sooner if people report
-        it. There are no backups and no archive.
+        Every post is deleted 4 hours after it's created. A reply disappears when the post it answers disappears, so
+        replies never last longer than their post. A post or reply may disappear sooner if people report it. Echo keeps
+        no archive and makes no backups.
+      </p>
+      <p className={P}>
+        One honest detail: Echo stores posts in Cloudflare's database (a Durable Object). Cloudflare keeps its own
+        recovery history of that database for up to 30 days, and it can't be switched off. Echo's code never reads
+        that history and can't show deleted posts, but we can't promise every copy is gone from Cloudflare's systems
+        before then.
       </p>
 
       <h2 className={H2}>What we briefly use</h2>
       <p className={P}>
         To stop spam and limit how often someone can post, we turn your IP address into a one-way hash (a scrambled code
         that can't be turned back into your IP). The code mixes in a secret that changes every day, so today's code
-        can't be linked to tomorrow's. We keep these codes for at most one hour. We never store or log your raw IP
-        address, and we never log what you post.
+        can't be linked to tomorrow's. For rate limiting we keep these codes for about an hour. We never store or log
+        your raw IP address, and we never log what you post.
       </p>
       <p className={P}>
         When you report something, we save the report (the post's ID and the same daily code, so one person counts
-        once) only until that post is deleted.
+        once) only until that post is deleted, at most 4 hours.
       </p>
 
       <h2 className={H2}>Cloudflare</h2>
@@ -71,7 +77,8 @@ function Privacy() {
       <h2 className={H2}>What we can't promise</h2>
       <p className={P}>
         We can't promise you're completely anonymous. Don't post your name, address, phone number, or anything that
-        could identify you or someone else. Cloudflare may have to respond to legal requests as required by law.
+        could identify you or someone else. Cloudflare may have to respond to legal requests as required by law, and
+        that could include data in its 30-day recovery history.
       </p>
 
       <h2 className={H2}>Who Echo is for</h2>
@@ -90,7 +97,7 @@ function Privacy() {
         <li className={LI}>Nothing illegal.</li>
         <li className={LI}>No personal info, yours or anyone else's.</li>
         <li className={LI}>
-          Posts that get several reports are hidden automatically. We may remove other content we find harmful.
+          Posts that get several reports (currently 3) are hidden automatically for everyone.
         </li>
       </ul>
 

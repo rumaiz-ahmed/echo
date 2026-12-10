@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { expect, fakeFeed, test } from "./helpers";
+import { expect, test } from "./helpers";
 
 const makePosts = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
@@ -30,7 +30,9 @@ test("a burst of 30 new posts causes no long tasks over 50ms", async ({ page }, 
   posts = [...makePosts(30), ...(posts as object[])];
   // Trigger an immediate refresh (the same path polling uses).
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await expect(page.getByRole("article", { name: "Post" })).toHaveCount(33);
+  // The feed shows 30 posts, then a "Show more" button (keeps long feeds light).
+  await expect(page.getByRole("article", { name: "Post" })).toHaveCount(30);
+  await expect(page.getByRole("button", { name: "Show more posts" })).toBeVisible();
   await page.waitForTimeout(1_000); // let enter animations and the FLIP glide finish
 
   const long = await page.evaluate(() => (window as unknown as { __long: number[] }).__long);

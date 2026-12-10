@@ -13,9 +13,19 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "test": "pnpm -r test",
-    "build": "pnpm -r build"
+    "test:e2e": "pnpm --filter @echo/web test:e2e",
+    "test:lighthouse": "pnpm --filter @echo/web lhci",
+    "test:load": "pnpm --filter @echo/web test:load",
+    "build": "pnpm -r build",
+    "check:bundle": "pnpm --filter @echo/web check:bundle"
   },
   "devDependencies": {
-    "@lhci/cli": "^0.16.1"
+    "@eslint/js": "^10.0.1",
+    "@lhci/cli": "^0.16.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.75.0"
   }
 }

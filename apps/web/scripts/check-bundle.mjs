@@ -1,3 +1,6 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // Fails if the JavaScript needed to show the home page grows past the budget.
 // "Initial" = the entry chunk + its static imports + the home route chunk.
 // Lazy chunks (privacy page, report dialog) are reported but not counted.

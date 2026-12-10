@@ -1,3 +1,6 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // Local dev for the site: Vite (with hot reload) proxies /api to
 // `wrangler pages dev`, which runs Pages Functions and the FEED binding.
 // Root `pnpm dev` starts the feed Worker too; we wait for it so the

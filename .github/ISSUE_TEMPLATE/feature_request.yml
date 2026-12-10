@@ -1,0 +1,27 @@
+name: Feature idea
+description: Suggest something that would make Echo better.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Echo stays small on purpose: anonymous, text-only, free to run, no tracking. Ideas that keep it that way are the most likely to land.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+    validations:
+      required: true
+  - type: checkboxes
+    id: fits
+    attributes:
+      label: Does it fit Echo?
+      options:
+        - label: It needs no accounts, tracking, or paid services.
+        - label: It keeps posts disappearing after 4 hours.

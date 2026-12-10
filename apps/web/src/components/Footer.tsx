@@ -8,7 +8,7 @@ export function Footer() {
   const repo = env.VITE_REPO_URL.replace(/\/$/, "");
   return (
     <footer className="mx-auto w-full max-w-xl px-4 pb-10 pt-10 text-[13px] leading-relaxed text-muted-foreground">
-      <p className="text-foreground">Nothing is saved. Posts vanish after 4 hours.</p>
+      <p className="text-foreground">Posts vanish after 4 hours. No accounts, no tracking.</p>
       <p className="mt-2">
         If you're in crisis, call or text{" "}
         <a href="tel:988" className="font-semibold text-foreground underline underline-offset-4">

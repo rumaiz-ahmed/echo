@@ -1,3 +1,6 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // Starts a production-like local stack: the built site on `wrangler pages dev`
 // (real _headers + Functions) and a separately named feed Worker.
 // Used by Lighthouse CI and the load test. Never touches Cloudflare.
@@ -52,7 +55,9 @@ await waitPort(8798);
 for (let i = 0; i < 60; i++) {
   try {
     if ((await fetch(`${WEB}/api/feed`)).ok) break;
-  } catch {}
+  } catch {
+    /* not up yet */
+  }
   await new Promise((r) => setTimeout(r, 500));
 }
 const lines = [
