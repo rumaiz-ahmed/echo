@@ -4,16 +4,11 @@ Do these yourself. Nothing here has been run for you.
 
 ## 0. Before you push
 
-- [ ] In `.github/CODEOWNERS`, replace `@your-github-username` with your GitHub username.
-- [ ] In `apps/web/.env.example`, set `VITE_REPO_URL` to your real repository URL (it's also used in CI builds).
 - [ ] Read `/privacy` and `PRIVACY.md` once more and confirm every sentence matches how you'll run Echo.
 
-## 1. Pick the `.pages.dev` name
+## 1. Site name
 
-- `echo.pages.dev` is taken.
-- When checked on December 10, 2026, `echo-fades`, `sayecho`, `echo-talk` and `echofades` had no site.
-- If you choose something other than `echo-fades`, change `name` in `apps/web/wrangler.jsonc`.
-- If a name is taken by the time you create the project, Cloudflare silently adds a random suffix. Check the URL that `wrangler pages project create` prints.
+The site is `sayecho.pages.dev` (`echo` and `echotalk` were taken). The name is set in `apps/web/wrangler.jsonc`.
 
 ## 2. Deploy (DO Worker first, then Pages)
 
@@ -26,9 +21,9 @@ cd apps/feed-do && npx wrangler deploy                # creates the echo-feed Wo
 In the Cloudflare dashboard, go to **Turnstile → Add widget**. Add the hostname `<your-name>.pages.dev`, choose the Managed mode, and copy the site key and secret key.
 
 ```sh
-npx wrangler pages project create echo-fades --production-branch main
-npx wrangler pages secret put TURNSTILE_SECRET_KEY --project-name echo-fades
-npx wrangler pages secret put IP_HASH_SALT --project-name echo-fades   # 32+ random chars: openssl rand -hex 32
+npx wrangler pages project create sayecho --production-branch main
+npx wrangler pages secret put TURNSTILE_SECRET_KEY --project-name sayecho
+npx wrangler pages secret put IP_HASH_SALT --project-name sayecho   # 32+ random chars: openssl rand -hex 32
 ```
 
 Create `apps/web/.env.production.local` (it's gitignored):

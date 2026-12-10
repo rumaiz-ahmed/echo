@@ -72,10 +72,10 @@ Order matters. Deploy the Durable Object Worker first, then Pages.
 1. `npx wrangler login`, then `npx wrangler whoami` to confirm the account.
 2. **Feed Worker:** `cd apps/feed-do && npx wrangler deploy`. This creates `echo-feed` with the `Feed` class. It has no public URL.
 3. **Turnstile:** in the Cloudflare dashboard, go to **Turnstile → Add widget**. Add the hostname `<project>.pages.dev` and copy the site key and secret key.
-4. **Pages project:** `npx wrangler pages project create echo-fades --production-branch main`. Use your chosen name.
+4. **Pages project:** `npx wrangler pages project create sayecho --production-branch main`. Use your chosen name.
 5. **Secrets:**
-   - `npx wrangler pages secret put TURNSTILE_SECRET_KEY --project-name echo-fades`
-   - `npx wrangler pages secret put IP_HASH_SALT --project-name echo-fades`, using 32+ random characters, for example from `openssl rand -hex 32`
+   - `npx wrangler pages secret put TURNSTILE_SECRET_KEY --project-name sayecho`
+   - `npx wrangler pages secret put IP_HASH_SALT --project-name sayecho`, using 32+ random characters, for example from `openssl rand -hex 32`
 6. **Public settings:** create `apps/web/.env.production.local` with your real `VITE_TURNSTILE_SITE_KEY` and `VITE_REPO_URL`.
 7. **Site:** `cd apps/web && pnpm build && npx wrangler pages deploy`. The `FEED` binding comes from `apps/web/wrangler.jsonc`.
 
