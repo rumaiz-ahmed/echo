@@ -11,7 +11,16 @@ let ipCounter = 0;
  * tests. Locally, wrangler passes this header through; in production
  * Cloudflare sets it and clients can't fake it.
  */
-export const test = base.extend<{ ip: string; axe: () => AxeBuilder }>({
+export const TEST_NAME = "calm_otter_42";
+
+export const test = base.extend<{ ip: string; axe: () => AxeBuilder; named: boolean }>({
+  // Most tests start as a returning visitor who already has a name.
+  // Use test.use({ named: false }) to see the welcome screen.
+  named: [true, { option: true }],
+  page: async ({ page, named }, use) => {
+    if (named) await page.addInitScript((n) => window.localStorage.setItem("echo:name", n), TEST_NAME);
+    await use(page);
+  },
   ip: async ({ page }, use) => {
     const ip = `198.51.100.${(++ipCounter % 250) + 1}-${Date.now() % 100000}`;
     await page.route("**/api/**", (route) =>
@@ -36,7 +45,7 @@ export async function post(page: Page, text: string) {
 
 /** The post in the feed (not the text still sitting in the text box). */
 export const postCard = (page: Page, text: string) =>
-  page.getByRole("article", { name: "Post" }).filter({ hasText: text });
+  page.getByRole("article", { name: /^Post by / }).filter({ hasText: text });
 
 /** Serve a fake feed, for states that are hard to create for real. */
 export async function fakeFeed(page: Page, posts: unknown[]) {

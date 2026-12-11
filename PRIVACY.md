@@ -1,18 +1,22 @@
 # Privacy and rules
 
-_Last updated: December 10, 2026_
+_Last updated: December 11, 2026_
 
 This is the same policy shown on Echo's `/privacy` page.
 
 ## The short version
 
 - No accounts, no names, no emails.
-- No tracking, no analytics, no ads. Echo sets no cookies and stores nothing in your browser.
+- No tracking, no analytics, no ads, no cookies. The only thing kept in your browser is your random name.
 - Posts and replies are deleted 4 hours after they're created.
+
+## Your random name
+
+When you first visit, Echo gives you a random name like calm_otter_42. It's saved only in your browser, so you keep it next time. Tap "Change" for a new one, or clear this site's data to remove it. Your name is shown on your posts and replies and is stored with them until they're deleted. Posts with the same name can be linked to each other while they're live. Anyone can get any name, so a name never proves who wrote something.
 
 ## What happens to your posts
 
-Every post is deleted 4 hours after it's created. A reply disappears when the post it answers disappears, so replies never last longer than their post. A post or reply may disappear sooner if people report it. Echo keeps no archive and makes no backups.
+Every post is deleted 4 hours after it's created. Replies, and replies to replies, disappear together with the post that started the thread, so they never last longer than it. A post or reply may disappear sooner if people report it. Echo keeps no archive and makes no backups.
 
 One honest detail: Echo stores posts in Cloudflare's database (a Durable Object). Cloudflare keeps its own recovery history of that database for up to 30 days, and it can't be switched off. Echo's code never reads that history and can't show deleted posts, but we can't promise every copy is gone from Cloudflare's systems before then.
 

@@ -26,19 +26,24 @@ function Privacy() {
   return (
     <article className="pb-4">
       <h1 className="text-2xl font-semibold tracking-tight">Privacy and rules</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Last updated: December 10, 2026</p>
+      <p className="mt-1 text-sm text-muted-foreground">Last updated: December 11, 2026</p>
 
       <h2 className={H2}>The short version</h2>
       <ul className="mt-2 list-disc space-y-1 pl-5">
         <li className={LI}>No accounts, no names, no emails.</li>
-        <li className={LI}>No tracking, no analytics, no ads. Echo sets no cookies and stores nothing in your browser.</li>
+        <li className={LI}>No tracking, no analytics, no ads, no cookies. The only thing kept in your browser is your random name.</li>
         <li className={LI}>Posts and replies are deleted 4 hours after they're created.</li>
       </ul>
 
+      <h2 className={H2}>Your random name</h2>
+      <p className={P}>
+        When you first visit, Echo gives you a random name like calm_otter_42. It's saved only in your browser, so you keep it next time. Tap "Change" for a new one, or clear this site's data to remove it. Your name is shown on your posts and replies and is stored with them until they're deleted. Posts with the same name can be linked to each other while they're live. Anyone can get any name, so a name never proves who wrote something.
+      </p>
+
       <h2 className={H2}>What happens to your posts</h2>
       <p className={P}>
-        Every post is deleted 4 hours after it's created. A reply disappears when the post it answers disappears, so
-        replies never last longer than their post. A post or reply may disappear sooner if people report it. Echo keeps
+        Every post is deleted 4 hours after it's created. Replies, and replies to replies, disappear together with the
+        post that started the thread, so they never last longer than it. A post or reply may disappear sooner if people report it. Echo keeps
         no archive and makes no backups.
       </p>
       <p className={P}>

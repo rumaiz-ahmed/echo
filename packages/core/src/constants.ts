@@ -8,3 +8,6 @@ export const TTL_MS = 4 * 60 * 60 * 1000;
 export const DEFAULT_MAX_LENGTH = 280;
 /** Posts dim during their last 10 minutes. */
 export const FADING_MS = 10 * 60 * 1000;
+
+/** Deepest reply allowed: post (0) -> reply (1) -> ... -> depth 6. */
+export const MAX_DEPTH = 6;

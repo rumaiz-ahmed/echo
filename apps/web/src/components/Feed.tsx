@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { startTransition, useEffect, useRef, useState } from "react";
-import type { FeedPost, PublicPost } from "@echo/core";
+import type { FeedPost } from "@echo/core";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useFlip } from "@/lib/useFlip";
 import { PostCard } from "./PostCard";
@@ -17,7 +17,6 @@ const SEEDS = [
 type Props = {
   posts: FeedPost[];
   status: "loading" | "ready" | "error";
-  onPosted: (p: PublicPost) => void;
   onGone: (id: string) => void;
   onSeed: (prompt: string) => void;
 };
@@ -25,7 +24,7 @@ type Props = {
 const FIRST = 10; // rendered right away
 const PAGE = 30; // then filled in when the browser is idle, and per "Show more"
 
-export function Feed({ posts, status, onPosted, onGone, onSeed }: Props) {
+export function Feed({ posts, status, onGone, onSeed }: Props) {
   // Render a few posts first so the page is ready fast, then the rest in the
   // background. Long feeds get a "Show more" button to keep the page light.
   const [limit, setLimit] = useState(FIRST);
@@ -104,7 +103,7 @@ export function Feed({ posts, status, onPosted, onGone, onSeed }: Props) {
         <ol ref={list} className="flex flex-col divide-y divide-border">
           {visible.map((p) => (
             <li key={p.id} data-flip-id={p.id}>
-              <PostCard post={p} enterIndex={fresh.get(p.id) ?? null} onPosted={onPosted} onGone={onGone} />
+              <PostCard post={p} enterIndex={fresh.get(p.id) ?? null} onGone={onGone} />
             </li>
           ))}
         </ol>

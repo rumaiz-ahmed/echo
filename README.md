@@ -22,7 +22,8 @@ Browser ──► Cloudflare Pages (apps/web)
 ```
 
 - **One global feed** lives in one Durable Object. Load tests show normal traffic uses about 1.5% of Cloudflare's soft limit for a single object.
-- **Replies** are one level deep and never outlive the post they answer.
+- **Threads**: tapping a post opens its own page with replies and replies to replies (up to 6 levels). Replies never outlive the post that started the thread.
+- **Random names**: on a first visit everyone gets a random name built from friendly word lists. The server only accepts names from those lists.
 - **Reports**: 3 reports from different people hide a post for everyone. The person who reports it stops seeing it right away.
 - **Rate limits**: 1 post every 10 seconds and 30 per hour, keyed on a one-way hash of the IP. The hash's salt changes every day.
 - **Live post cap**: 5,000. When the feed is full, new posts are politely refused.
@@ -92,13 +93,17 @@ Checked in Cloudflare's docs in December 2026:
 
 ## Privacy promise
 
-No accounts, no names, no emails, no analytics, no ads. Echo sets no cookies and stores nothing in your browser. Posts are deleted 4 hours after they're written. IPs are never stored, only a daily-salted one-way hash, kept for about an hour. Cloudflare keeps its own recovery history of the database for up to 30 days, and Echo can't turn that off. Read the full, plain-language policy in [PRIVACY.md](PRIVACY.md) or at `/privacy`.
+No accounts, no emails, no analytics, no ads, no cookies. Everyone gets a random name (like `calm_otter_42`), kept only in their browser. Posts are deleted 4 hours after they're written. IPs are never stored, only a daily-salted one-way hash, kept for about an hour. Cloudflare keeps its own recovery history of the database for up to 30 days, and Echo can't turn that off. Read the full, plain-language policy in [PRIVACY.md](PRIVACY.md) or at `/privacy`.
 
 ## Contributing
 
 Launching your own copy? Follow [docs/launch-checklist.md](docs/launch-checklist.md).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md). To report a security problem privately, see [SECURITY.md](SECURITY.md).
+
+## Support Echo
+
+Echo is free and has no ads. If it helps you, you can [sponsor its development on GitHub](https://github.com/sponsors/rumaiz-ahmed).
 
 ## Credits
 

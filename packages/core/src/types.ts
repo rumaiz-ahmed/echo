@@ -4,18 +4,33 @@
 
 export interface PublicPost {
   id: string;
+  /** The post this one answers, or null for a top-level post. */
   parentId: string | null;
+  /** The top-level post of the thread (its own id for a top-level post). */
+  rootId: string;
+  /** 0 for a top-level post, 1 for a reply, 2 for a reply to a reply, ... */
+  depth: number;
+  /** Random name like "calm_otter_42", or null for older posts. */
+  author: string | null;
   body: string;
   createdAt: number;
   expiresAt: number;
 }
 
 export interface FeedPost extends PublicPost {
-  replies: PublicPost[];
+  /** Live, visible replies anywhere in the thread. */
+  replyCount: number;
 }
 
 export interface FeedResponse {
   posts: FeedPost[];
+  now: number;
+}
+
+export interface ThreadResponse {
+  post: FeedPost;
+  /** Every visible reply in the thread, oldest first. Build the tree with parentId. */
+  replies: PublicPost[];
   now: number;
 }
 
