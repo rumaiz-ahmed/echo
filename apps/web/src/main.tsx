@@ -7,7 +7,7 @@ import { RouterProvider, createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import "./index.css";
 
-// No scroll restoration: Echo stores nothing in the browser (it would use sessionStorage).
+// No scroll restoration: the only thing Echo keeps in the browser is your random name.
 const router = createRouter({ routeTree, defaultPreload: "intent" });
 
 declare module "@tanstack/react-router" {

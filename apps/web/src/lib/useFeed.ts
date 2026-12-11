@@ -85,31 +85,20 @@ export function useFeed() {
     };
   }, [load]);
 
-  /** Show your own post or reply right away, before the next poll. */
+  /** Show your own post right away, before the next poll. */
   const addLocal = useCallback((p: PublicPost) => {
-    setPosts((list) => {
-      if (p.parentId === null) return list.some((x) => x.id === p.id) ? list : [{ ...p, replies: [] }, ...list];
-      return list.map((x) =>
-        x.id === p.parentId && !x.replies.some((r) => r.id === p.id) ? { ...x, replies: [...x.replies, p] } : x,
-      );
-    });
+    if (p.parentId !== null) return;
+    setPosts((list) => (list.some((x) => x.id === p.id) ? list : [{ ...p, replyCount: 0 }, ...list]));
   }, []);
 
   const removeLocal = useCallback((id: string) => {
     hidden.current.add(id);
-    setPosts((list) =>
-      list
-        .filter((x) => x.id !== id)
-        .map((x) => (x.replies.some((r) => r.id === id) ? { ...x, replies: x.replies.filter((r) => r.id !== id) } : x)),
-    );
+    setPosts((list) => list.filter((x) => x.id !== id));
   }, []);
 
   return { posts, status, offset, addLocal, removeLocal, reload: load };
 }
 
 function withoutHidden(posts: FeedPost[], hidden: Set<string>): FeedPost[] {
-  if (hidden.size === 0) return posts;
-  return posts
-    .filter((p) => !hidden.has(p.id))
-    .map((p) => (p.replies.some((r) => hidden.has(r.id)) ? { ...p, replies: p.replies.filter((r) => !hidden.has(r.id)) } : p));
+  return hidden.size === 0 ? posts : posts.filter((p) => !hidden.has(p.id));
 }

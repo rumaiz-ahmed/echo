@@ -12,7 +12,7 @@ export default defineConfig({
         // Small limits so tests are quick. Production values live in wrangler.jsonc.
         bindings: {
           ENVIRONMENT: "test",
-          MAX_LIVE_POSTS: "5",
+          MAX_LIVE_POSTS: "10",
           REPORT_HIDE_THRESHOLD: "3",
           RATE_MIN_INTERVAL_MS: "10000",
           RATE_MAX_PER_HOUR: "30",

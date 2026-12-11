@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { describe, expect, it } from "vitest";
-import { TTL_MS } from "@echo/core";
+import { MAX_DEPTH, TTL_MS } from "@echo/core";
 import { HOUR, MIN, freshFeed, ip } from "./helpers";
 
 async function post(f: ReturnType<typeof freshFeed>, body: string, n: number, parentId?: string) {
@@ -87,8 +87,8 @@ describe("expiry", () => {
   });
 });
 
-describe("replies", () => {
-  it("nests one level and shows oldest reply first", async () => {
+describe("threads and replies", () => {
+  it("shows replies on the thread, oldest first, and a count in the feed", async () => {
     const f = freshFeed();
     const p = await post(f, "rough day", 1);
     f.advance(MIN);
@@ -97,37 +97,87 @@ describe("replies", () => {
     const r2 = await post(f, "same here", 3, p.id);
     const feed = await f.run((x) => x.feed());
     expect(feed.posts).toHaveLength(1);
-    expect(feed.posts[0]!.replies.map((r) => r.id)).toEqual([r1.id, r2.id]);
+    expect(feed.posts[0]!.replyCount).toBe(2);
+    const t = await f.run((x) => x.thread(p.id));
+    expect(t!.replies.map((r) => r.id)).toEqual([r1.id, r2.id]);
+    expect(t!.replies.every((r) => r.rootId === p.id && r.depth === 1)).toBe(true);
   });
 
-  it("does not allow replies to replies", async () => {
+  it("allows replies to replies, up to the depth limit", async () => {
     const f = freshFeed();
-    const p = await post(f, "post", 1);
-    const r = await post(f, "reply", 2, p.id);
-    const res = await f.run((x) => x.createPost({ body: "deeper", ipHash: ip(3), parentId: r.id }));
-    expect(res.ok ? "ok" : res.error.error).toBe("parent_gone");
+    let parent = await post(f, "post", 1);
+    const root = parent.id;
+    for (let d = 1; d <= MAX_DEPTH; d++) {
+      f.advance(11_000);
+      parent = await post(f, `level ${d}`, 1 + d, parent.id);
+      expect(parent.depth).toBe(d);
+      expect(parent.rootId).toBe(root);
+    }
+    f.advance(11_000);
+    const tooDeep = await f.run((x) => x.createPost({ body: "deeper", ipHash: ip(99), parentId: parent.id }));
+    expect(tooDeep.ok ? "ok" : tooDeep.error.error).toBe("bad_request");
+    const t = await f.run((x) => x.thread(root));
+    expect(t!.replies).toHaveLength(MAX_DEPTH);
+    expect((await f.run((x) => x.feed())).posts[0]!.replyCount).toBe(MAX_DEPTH);
   });
 
-  it("never outlives its parent", async () => {
+  it("never lets a reply outlive the thread", async () => {
     const f = freshFeed();
     const p = await post(f, "post", 1);
     f.advance(HOUR);
     const r = await post(f, "reply", 2, p.id);
+    f.advance(HOUR);
+    const rr = await post(f, "reply to reply", 3, r.id);
     expect(r.expiresAt).toBe(p.expiresAt);
+    expect(rr.expiresAt).toBe(p.expiresAt);
   });
 
-  it("removes orphaned replies in cleanup", async () => {
+  it("hides a reported reply together with the replies under it", async () => {
     const f = freshFeed();
     const p = await post(f, "post", 1);
-    await post(f, "reply", 2, p.id);
-    // Simulate an orphan (e.g. parent removed some other way).
-    await f.run((x, s) => {
-      s.storage.sql.exec("UPDATE posts SET expires_at = expires_at + 999999 WHERE parent_id IS NOT NULL");
-      s.storage.sql.exec("DELETE FROM posts WHERE id = ?", p.id);
-    });
+    const bad = await post(f, "bad reply", 2, p.id);
+    f.advance(11_000);
+    await post(f, "answer to bad reply", 3, bad.id);
+    const good = await post(f, "good reply", 4, p.id);
+    for (const n of [10, 11, 12]) await f.run((x) => x.report({ id: bad.id, ipHash: ip(n) }));
+    const t = await f.run((x) => x.thread(p.id));
+    expect(t!.replies.map((r) => r.id)).toEqual([good.id]);
+    expect((await f.run((x) => x.feed())).posts[0]!.replyCount).toBe(1);
+  });
+
+  it("returns no thread for a missing, expired, hidden or non-top-level post", async () => {
+    const f = freshFeed();
+    const p = await post(f, "post", 1);
+    const r = await post(f, "reply", 2, p.id);
+    expect(await f.run((x) => x.thread(r.id))).toBeNull();
+    expect(await f.run((x) => x.thread("not-an-id"))).toBeNull();
+    expect(await f.run((x) => x.thread(crypto.randomUUID()))).toBeNull();
+    f.advance(TTL_MS);
+    expect(await f.run((x) => x.thread(p.id))).toBeNull();
+  });
+
+  it("deletes a whole thread, at every depth, when it expires", async () => {
+    const f = freshFeed();
+    const p = await post(f, "post", 1);
+    const r = await post(f, "reply", 2, p.id);
+    f.advance(11_000);
+    await post(f, "reply to reply", 3, r.id);
+    f.advance(TTL_MS);
     await f.run((x) => x.cleanup());
     const n = await f.run((x, s) => s.storage.sql.exec<{ n: number }>("SELECT COUNT(*) n FROM posts").one().n);
     expect(n).toBe(0);
+  });
+
+  it("removes orphaned replies at any depth in cleanup", async () => {
+    const f = freshFeed();
+    const p = await post(f, "post", 1);
+    const r = await post(f, "reply", 2, p.id);
+    f.advance(11_000);
+    await post(f, "reply to reply", 3, r.id);
+    await f.run((x, s) => s.storage.sql.exec("DELETE FROM posts WHERE id = ?", r.id));
+    await f.run((x) => x.cleanup());
+    const left = await f.run((x, s) => s.storage.sql.exec<{ id: string }>("SELECT id FROM posts").toArray().map((x) => x.id));
+    expect(left).toEqual([p.id]);
   });
 
   it("refuses replies to expired posts", async () => {
@@ -136,6 +186,49 @@ describe("replies", () => {
     f.advance(TTL_MS);
     const res = await f.run((x) => x.createPost({ body: "late", ipHash: ip(2), parentId: p.id }));
     expect(res.ok ? "ok" : res.error.error).toBe("parent_gone");
+  });
+});
+
+describe("random names", () => {
+  it("stores a valid name with the post", async () => {
+    const f = freshFeed();
+    const r = await f.run((x) => x.createPost({ body: "hi", author: "calm_otter_42", ipHash: ip(1) }));
+    expect(r.ok && r.post.author).toBe("calm_otter_42");
+    expect((await f.run((x) => x.feed())).posts[0]!.author).toBe("calm_otter_42");
+  });
+  it("accepts posts with no name (older clients)", async () => {
+    const f = freshFeed();
+    const r = await f.run((x) => x.createPost({ body: "hi", ipHash: ip(1) }));
+    expect(r.ok && r.post.author).toBeNull();
+  });
+  it("refuses names that are not from the word lists", async () => {
+    const f = freshFeed();
+    for (const author of ["admin", "evil_otter_42", "<script>", 42]) {
+      const r = await f.run((x) => x.createPost({ body: "hi", author, ipHash: ip(1) }));
+      expect(r.ok ? "ok" : r.error.error).toBe("bad_request");
+    }
+  });
+});
+
+describe("schema migration", () => {
+  it("upgrades an older database (no threads or names) in place", async () => {
+    const f = freshFeed();
+    await f.run((x, s) => {
+      const sql = s.storage.sql;
+      sql.exec("DROP TABLE posts");
+      sql.exec(`CREATE TABLE posts (id TEXT PRIMARY KEY, parent_id TEXT NULL, body TEXT NOT NULL,
+        created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, report_count INTEGER NOT NULL DEFAULT 0)`);
+      const p = "11111111-1111-4111-8111-111111111111";
+      sql.exec("INSERT INTO posts (id, parent_id, body, created_at, expires_at) VALUES (?, NULL, 'old post', ?, ?)", p, f.now, f.now + HOUR);
+      sql.exec("INSERT INTO posts (id, parent_id, body, created_at, expires_at) VALUES ('22222222-2222-4222-8222-222222222222', ?, 'old reply', ?, ?)", p, f.now, f.now + HOUR);
+      // Run the constructor's migration again on the old table.
+      (x as unknown as { migrate(): void }).migrate();
+    });
+    const feed = await f.run((x) => x.feed());
+    expect(feed.posts[0]!.replyCount).toBe(1);
+    expect(feed.posts[0]!.author).toBeNull();
+    const t = await f.run((x) => x.thread("11111111-1111-4111-8111-111111111111"));
+    expect(t!.replies[0]!.depth).toBe(1);
   });
 });
 
@@ -194,14 +287,6 @@ describe("reports", () => {
     expect((await f.run((x) => x.feed())).posts).toHaveLength(0);
   });
 
-  it("hides reported replies too", async () => {
-    const f = freshFeed();
-    const p = await post(f, "post", 1);
-    const r = await post(f, "bad reply", 2, p.id);
-    for (const n of [3, 4, 5]) await f.run((x) => x.report({ id: r.id, ipHash: ip(n) }));
-    expect((await f.run((x) => x.feed())).posts[0]!.replies).toHaveLength(0);
-  });
-
   it("deletes reports when the post expires", async () => {
     const f = freshFeed();
     const p = await post(f, "post", 1);
@@ -213,7 +298,7 @@ describe("reports", () => {
   });
 
   it("limits reports per person per hour", async () => {
-    const f = freshFeed(); // test limit: 5 reports per hour, cap 5 live posts
+    const f = freshFeed(); // test limit: 5 reports per hour
     const ids: string[] = [];
     for (let i = 1; i <= 5; i++) ids.push((await post(f, `p${i}`, i)).id);
     // One person reports all 5 posts: that uses up their hourly allowance.
@@ -258,8 +343,9 @@ describe("reports", () => {
 
 describe("live post cap", () => {
   it("rejects new posts when full, and accepts again after expiry", async () => {
-    const f = freshFeed(); // test cap is 5
-    for (let i = 1; i <= 5; i++) await post(f, `post ${i}`, i);
+    const f = freshFeed();
+    const cap = await f.run((x) => x.cfg.MAX_LIVE_POSTS); // 10 in tests
+    for (let i = 1; i <= cap; i++) await post(f, `post ${i}`, i);
     const full = await f.run((x) => x.createPost({ body: "one more", ipHash: ip(99) }));
     expect(full.ok ? "ok" : full.error.error).toBe("feed_full");
     f.advance(TTL_MS);

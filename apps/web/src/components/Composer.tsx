@@ -7,6 +7,7 @@ import { checkBody, countChars, type PublicPost } from "@echo/core";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
+import { useName } from "@/lib/identity";
 import { env } from "@/lib/env";
 import { messageFor } from "@/lib/messages";
 import { getTurnstileToken, preloadTurnstile } from "@/lib/turnstile";
@@ -36,6 +37,7 @@ export function Composer({ parentId, placeholder, label, autoFocus, compact, onP
   const left = max - countChars(text);
   const canSend = !sending && text.trim().length > 0 && left >= 0;
   const verb = parentId ? "Reply" : "Post";
+  const { name, shuffle } = useName();
 
   const send = useCallback(async () => {
     const check = checkBody(text, max);
@@ -52,7 +54,7 @@ export function Composer({ parentId, placeholder, label, autoFocus, compact, onP
       notify(messageFor({ error: navigator.onLine ? "human_check_failed" : "offline" }));
       return;
     }
-    const r = await api.post(check.body, token, parentId);
+    const r = await api.post(check.body, token, parentId, name ?? undefined);
     setSending(false);
     if (r.ok) {
       // Clear only what was sent; keep anything typed while it was sending.
@@ -66,7 +68,7 @@ export function Composer({ parentId, placeholder, label, autoFocus, compact, onP
     } else {
       notify(messageFor(r.error), { id: "post-error" });
     }
-  }, [text, max, parentId, onPosted, boxRef]);
+  }, [text, max, parentId, onPosted, boxRef, name]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -88,7 +90,22 @@ export function Composer({ parentId, placeholder, label, autoFocus, compact, onP
         <Avatar size={compact ? "sm" : "md"} />
       </div>
       <div className="min-w-0 flex-1">
-        {!compact && <div className="text-[15px] font-semibold leading-tight">Anonymous</div>}
+        {!compact && (
+          <div className="flex items-center gap-2">
+            <span className="truncate text-[15px] font-semibold leading-tight">{name ?? "anonymous"}</span>
+            <button
+              type="button"
+              onClick={() => {
+                const next = shuffle();
+                notify(`You're now ${next}`, { id: "name" });
+              }}
+              className="press -my-2 inline-flex min-h-11 items-center rounded-full px-2 text-[13px] text-muted-foreground hover:text-white"
+              aria-label="Change to a new random name"
+            >
+              Change
+            </button>
+          </div>
+        )}
         <label htmlFor={id} className="sr-only">
           {label}
         </label>
