@@ -20,7 +20,7 @@ test.describe("posting", () => {
     await expect(page.getByText(text)).toBeVisible();
     await expect(page.getByText("No replies yet. Say something kind.")).toBeVisible();
 
-    await page.waitForTimeout(2_100); // test rate limit
+    await page.waitForTimeout(6_100); // test rate limit (6s)
     const reply = uniq("You've got this");
     await page.getByRole("textbox", { name: `Reply to ${TEST_NAME}` }).fill(reply);
     await page.getByRole("button", { name: "Reply", exact: true }).last().click();
@@ -28,7 +28,7 @@ test.describe("posting", () => {
     await expect(replyItem).toBeVisible();
 
     // Reply to the reply: it nests under it.
-    await page.waitForTimeout(2_100);
+    await page.waitForTimeout(6_100);
     await replyItem.getByRole("button", { name: "Reply", exact: true }).first().click();
     const nested = uniq("Thanks, that helps");
     await replyItem.getByRole("textbox").fill(nested);
