@@ -5,7 +5,6 @@ import { startTransition, useCallback, useEffect, useRef, useState } from "react
 import type { FeedPost, PublicPost } from "@echo/core";
 import { api } from "./api";
 import { env } from "./env";
-import { messageFor } from "./messages";
 import { notify } from "./toast";
 
 type Status = "loading" | "ready" | "gone" | "error";
@@ -37,7 +36,7 @@ export function useThread(id: string) {
       setStatus("gone");
     } else {
       setStatus((s) => (s === "loading" ? "error" : s));
-      if (!failing.current) notify(r.error.error === "offline" ? messageFor(r.error) : "Couldn't refresh this thread. Trying again…", { id: "thread-status" });
+      if (!failing.current && r.error.error !== "offline") notify("Couldn't refresh this thread. Trying again…", { id: "thread-status" });
       failing.current = true;
     }
   }, [id]);

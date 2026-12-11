@@ -6,7 +6,6 @@ import { notify } from "./toast";
 import type { FeedPost, PublicPost } from "@echo/core";
 import { api } from "./api";
 import { env } from "./env";
-import { messageFor } from "./messages";
 
 type Status = "loading" | "ready" | "error";
 
@@ -40,14 +39,13 @@ export function useFeed() {
       if (firstShown.current) startTransition(apply);
       else apply();
       firstShown.current = true;
-      if (failing.current) notify("Back online", { id: "feed-status" });
+
       failing.current = false;
     } else {
       setStatus((s) => (s === "loading" ? "error" : s));
-      if (!failing.current) {
-        notify(r.error.error === "offline" ? messageFor(r.error) : "Couldn't refresh feed. Trying again…", {
-          id: "feed-status",
-        });
+      // Offline is shown by the banner; only real server trouble gets a toast.
+      if (!failing.current && r.error.error !== "offline") {
+        notify("Couldn't refresh feed. Trying again…", { id: "feed-status" });
       }
       failing.current = true;
     }
@@ -67,8 +65,7 @@ export function useFeed() {
       else clearTimeout(timer.current);
     };
     const onOffline = () => {
-      notify(messageFor({ error: "offline" }), { id: "feed-status" });
-      failing.current = true;
+      failing.current = true; // the banner tells people; just slow down polling
     };
     void tick();
     document.addEventListener("visibilitychange", onVisible);

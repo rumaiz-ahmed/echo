@@ -22,12 +22,13 @@ test("offline shows a friendly toast, not raw errors", async ({ page, context })
   await context.setOffline(false);
 });
 
-test("going offline right after load never crashes the page", async ({ page, context }) => {
+test("going offline right after load shows the banner and never crashes the page", async ({ page, context }) => {
   await page.goto("/");
   await context.setOffline(true); // before the toast code has been fetched
   await expect(page.getByText("No internet connection").first()).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Write a post" })).toBeEditable();
   await context.setOffline(false);
+  await expect(page.getByText("No internet connection")).toHaveCount(0); // banner goes away
 });
 
 test("server errors show a friendly toast and keep the page usable", async ({ page }) => {
