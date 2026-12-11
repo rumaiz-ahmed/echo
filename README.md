@@ -101,6 +101,10 @@ Launching your own copy? Follow [docs/launch-checklist.md](docs/launch-checklist
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md). To report a security problem privately, see [SECURITY.md](SECURITY.md).
 
+## Support Echo
+
+Echo is free and has no ads. If it helps you, you can [sponsor its development on GitHub](https://github.com/sponsors/rumaiz-ahmed).
+
 ## Credits
 
 UI components are based on [shadcn/ui](https://ui.shadcn.com) (MIT) and [Radix](https://www.radix-ui.com) (MIT). Echo is built with React, TanStack Router, Tailwind CSS, Sonner, T3 Env and Zod, and runs on Cloudflare Workers, Pages and Durable Objects.
