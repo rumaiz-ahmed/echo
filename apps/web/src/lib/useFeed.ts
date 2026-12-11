@@ -24,17 +24,22 @@ export function useFeed() {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const loaded = useRef(false);
+  const firstShown = useRef(false);
   const load = useCallback(async () => {
     const r = await api.feed(!loaded.current);
     loaded.current = true;
     if (r.ok) {
       const fresh = withoutHidden(r.data.posts, hidden.current);
-      // Feed updates are not urgent: let typing and taps win.
-      startTransition(() => {
+      const apply = () => {
         setOffset(r.data.now - Date.now());
         setPosts(fresh);
         setStatus("ready");
-      });
+      };
+      // The first load is what people wait for: render it right away.
+      // Later refreshes are not urgent, so typing and taps win.
+      if (firstShown.current) startTransition(apply);
+      else apply();
+      firstShown.current = true;
       if (failing.current) notify("Back online", { id: "feed-status" });
       failing.current = false;
     } else {
@@ -69,6 +74,8 @@ export function useFeed() {
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", tick);
     window.addEventListener("offline", onOffline);
+    // The connection may have dropped before we started listening.
+    if (navigator.onLine === false) onOffline();
     return () => {
       stopped = true;
       clearTimeout(timer.current);

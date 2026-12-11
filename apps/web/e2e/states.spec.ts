@@ -15,6 +15,7 @@ test("empty feed shows seed prompts that fill the prompt", async ({ page }) => {
 
 test("offline shows a friendly toast, not raw errors", async ({ page, context }) => {
   await page.goto("/");
+  await page.waitForLoadState("networkidle"); // page fully loaded, as a real visitor would be
   await context.setOffline(true);
   await expect(page.getByText("No internet connection").first()).toBeVisible();
   await expect(page.getByText("Something went wrong!")).toHaveCount(0);
