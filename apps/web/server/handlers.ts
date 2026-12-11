@@ -1,13 +1,24 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { checkBody, hashIpPair, isPostId } from "@echo/core";
+import { checkBody, hashIpPair, isPostId, isValidName } from "@echo/core";
 import { serverEnv, type ServerEnv } from "./env";
 import { feedStub, relay } from "./feed";
 import { clientIp, fail, readJson } from "./http";
 import { verifyTurnstile } from "./turnstile";
 
 type Ctx = { request: Request; env: Env };
+
+export async function getThread({ env }: Ctx, id: unknown): Promise<Response> {
+  if (!isPostId(id)) return fail("not_found", 404);
+  const url = `https://feed/thread?id=${encodeURIComponent(id)}`;
+  // Reads are safe to repeat, so retry once on a transient Durable Object error.
+  try {
+    return relay(await feedStub(env).fetch(url));
+  } catch {
+    return relay(await feedStub(env).fetch(url));
+  }
+}
 
 export async function getFeed({ env }: Ctx): Promise<Response> {
   // Reads are safe to repeat, so retry once on a transient Durable Object error.
@@ -28,13 +39,16 @@ export async function createPost({ request, env }: Ctx, fetcher: typeof fetch = 
   if (data.parentId !== undefined && data.parentId !== null && !isPostId(data.parentId)) {
     return fail("bad_request", 400);
   }
+  if (data.author !== undefined && data.author !== null && !isValidName(data.author)) {
+    return fail("bad_request", 400);
+  }
   if (!(await isHuman(data.turnstileToken, cfg, fetcher))) return fail("human_check_failed", 403);
 
   const { current: ipHash, previous: prevIpHash } = await hashIpPair(clientIp(request), cfg.IP_HASH_SALT, Date.now());
   const res = await feedStub(env).fetch("https://feed/post", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ body: check.body, parentId: data.parentId ?? null, ipHash, prevIpHash }),
+    body: JSON.stringify({ body: check.body, parentId: data.parentId ?? null, author: data.author ?? null, ipHash, prevIpHash }),
   });
   return relay(res);
 }

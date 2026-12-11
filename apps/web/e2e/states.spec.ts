@@ -15,18 +15,20 @@ test("empty feed shows seed prompts that fill the prompt", async ({ page }) => {
 
 test("offline shows a friendly toast, not raw errors", async ({ page, context }) => {
   await page.goto("/");
+  await page.waitForLoadState("networkidle"); // page fully loaded, as a real visitor would be
   await context.setOffline(true);
   await expect(page.getByText("No internet connection").first()).toBeVisible();
   await expect(page.getByText("Something went wrong!")).toHaveCount(0);
   await context.setOffline(false);
 });
 
-test("going offline right after load never crashes the page", async ({ page, context }) => {
+test("going offline right after load shows the banner and never crashes the page", async ({ page, context }) => {
   await page.goto("/");
   await context.setOffline(true); // before the toast code has been fetched
   await expect(page.getByText("No internet connection").first()).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Write a post" })).toBeEditable();
   await context.setOffline(false);
+  await expect(page.getByText("No internet connection")).toHaveCount(0); // banner goes away
 });
 
 test("server errors show a friendly toast and keep the page usable", async ({ page }) => {
@@ -43,4 +45,30 @@ test("footer has the crisis line and privacy link", async ({ page }) => {
   await expect(page.getByRole("link", { name: "988" })).toHaveAttribute("href", "tel:988");
   await page.getByRole("link", { name: "privacy promise" }).click();
   await expect(page.getByRole("heading", { name: "Privacy and rules" })).toBeVisible();
+});
+
+test.describe("first visit", () => {
+  test.use({ named: false });
+  test("welcome screen gives a random name, shuffle changes it, start keeps it", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Welcome to Echo" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Write a post" })).toHaveCount(0);
+    const nameBox = page.locator("output");
+    const first = await nameBox.textContent();
+    expect(first).toMatch(/^[a-z]+_[a-z]+_[1-9][0-9]$/);
+    await page.getByRole("button", { name: "Shuffle" }).click();
+    await expect(nameBox).not.toHaveText(first!);
+    const chosen = (await nameBox.textContent())!;
+    await page.getByRole("button", { name: "Start" }).click();
+    const box = page.getByRole("textbox", { name: "Write a post" });
+    await expect(box).toBeVisible();
+    await expect(page.getByText(chosen, { exact: true })).toBeVisible();
+    // Remembered next time.
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Welcome to Echo" })).toHaveCount(0);
+    await expect(page.getByText(chosen, { exact: true })).toBeVisible();
+    // Change gives a new name.
+    await page.getByRole("button", { name: "Change to a new random name" }).click();
+    await expect(page.getByText(chosen, { exact: true })).toHaveCount(0);
+  });
 });

@@ -6,7 +6,6 @@ import { notify } from "./toast";
 import type { FeedPost, PublicPost } from "@echo/core";
 import { api } from "./api";
 import { env } from "./env";
-import { messageFor } from "./messages";
 
 type Status = "loading" | "ready" | "error";
 
@@ -24,25 +23,29 @@ export function useFeed() {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const loaded = useRef(false);
+  const firstShown = useRef(false);
   const load = useCallback(async () => {
     const r = await api.feed(!loaded.current);
     loaded.current = true;
     if (r.ok) {
       const fresh = withoutHidden(r.data.posts, hidden.current);
-      // Feed updates are not urgent: let typing and taps win.
-      startTransition(() => {
+      const apply = () => {
         setOffset(r.data.now - Date.now());
         setPosts(fresh);
         setStatus("ready");
-      });
-      if (failing.current) notify("Back online", { id: "feed-status" });
+      };
+      // The first load is what people wait for: render it right away.
+      // Later refreshes are not urgent, so typing and taps win.
+      if (firstShown.current) startTransition(apply);
+      else apply();
+      firstShown.current = true;
+
       failing.current = false;
     } else {
       setStatus((s) => (s === "loading" ? "error" : s));
-      if (!failing.current) {
-        notify(r.error.error === "offline" ? messageFor(r.error) : "Couldn't refresh feed. Trying again…", {
-          id: "feed-status",
-        });
+      // Offline is shown by the banner; only real server trouble gets a toast.
+      if (!failing.current && r.error.error !== "offline") {
+        notify("Couldn't refresh feed. Trying again…", { id: "feed-status" });
       }
       failing.current = true;
     }
@@ -62,13 +65,14 @@ export function useFeed() {
       else clearTimeout(timer.current);
     };
     const onOffline = () => {
-      notify(messageFor({ error: "offline" }), { id: "feed-status" });
-      failing.current = true;
+      failing.current = true; // the banner tells people; just slow down polling
     };
     void tick();
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", tick);
     window.addEventListener("offline", onOffline);
+    // The connection may have dropped before we started listening.
+    if (navigator.onLine === false) onOffline();
     return () => {
       stopped = true;
       clearTimeout(timer.current);
@@ -78,31 +82,20 @@ export function useFeed() {
     };
   }, [load]);
 
-  /** Show your own post or reply right away, before the next poll. */
+  /** Show your own post right away, before the next poll. */
   const addLocal = useCallback((p: PublicPost) => {
-    setPosts((list) => {
-      if (p.parentId === null) return list.some((x) => x.id === p.id) ? list : [{ ...p, replies: [] }, ...list];
-      return list.map((x) =>
-        x.id === p.parentId && !x.replies.some((r) => r.id === p.id) ? { ...x, replies: [...x.replies, p] } : x,
-      );
-    });
+    if (p.parentId !== null) return;
+    setPosts((list) => (list.some((x) => x.id === p.id) ? list : [{ ...p, replyCount: 0 }, ...list]));
   }, []);
 
   const removeLocal = useCallback((id: string) => {
     hidden.current.add(id);
-    setPosts((list) =>
-      list
-        .filter((x) => x.id !== id)
-        .map((x) => (x.replies.some((r) => r.id === id) ? { ...x, replies: x.replies.filter((r) => r.id !== id) } : x)),
-    );
+    setPosts((list) => list.filter((x) => x.id !== id));
   }, []);
 
   return { posts, status, offset, addLocal, removeLocal, reload: load };
 }
 
 function withoutHidden(posts: FeedPost[], hidden: Set<string>): FeedPost[] {
-  if (hidden.size === 0) return posts;
-  return posts
-    .filter((p) => !hidden.has(p.id))
-    .map((p) => (p.replies.some((r) => hidden.has(r.id)) ? { ...p, replies: p.replies.filter((r) => !hidden.has(r.id)) } : p));
+  return hidden.size === 0 ? posts : posts.filter((p) => !hidden.has(p.id));
 }

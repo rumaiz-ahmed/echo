@@ -14,13 +14,13 @@ test("keyboard only: focus starts in the box, Ctrl/Cmd+Enter posts, Tab reaches 
   await expect(card).toBeVisible();
   await expect(box).toHaveValue("");
   await expect(box).toBeFocused(); // focus stays in the box after posting
-  const replyBtn = card.getByRole("button", { name: "Reply" });
+  const replyBtn = card.getByRole("link", { name: "Reply" });
   for (let i = 0; i < 12 && !(await replyBtn.evaluate((el) => el === document.activeElement)); i++) {
     await page.keyboard.press("Tab");
   }
   await expect(replyBtn).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(card.getByRole("textbox", { name: "Write a reply" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Thread" })).toBeVisible();
 });
 
 test("open source button: real link, new tab, keyboard reachable", async ({ page }) => {
@@ -44,7 +44,7 @@ test.describe("reduced motion", () => {
     await page.goto("/");
     const text = uniq("Calm please");
     await post(page, text);
-    const article = page.getByRole("article", { name: "Post" }).filter({ hasText: text });
+    const article = postCard(page, text);
     const name = await article.evaluate((el) => getComputedStyle(el).animationName);
     expect(["fade-only", "none"]).toContain(name);
   });
@@ -58,6 +58,28 @@ test("no accessibility violations on the main page", async ({ page, axe, ip: _ }
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
 });
 
+test("no accessibility violations on a thread page", async ({ page, axe, ip: _ }) => {
+  await page.goto("/");
+  const text = uniq("Thread a11y");
+  await post(page, text);
+  await postCard(page, text).getByRole("link", { name: "Reply" }).click();
+  await expect(page.getByRole("heading", { name: "Thread" })).toBeVisible();
+  await page.waitForTimeout(600);
+  const results = await axe().analyze();
+  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+});
+
+test.describe("welcome screen", () => {
+  test.use({ named: false });
+  test("has no accessibility violations", async ({ page, axe }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Welcome to Echo" })).toBeVisible();
+    await page.waitForTimeout(600);
+    const results = await axe().analyze();
+    expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+  });
+});
+
 test("no accessibility violations on /privacy", async ({ page, axe }) => {
   await page.goto("/privacy");
   await expect(page.getByRole("heading", { name: "Privacy and rules" })).toBeVisible();
@@ -69,9 +91,8 @@ test("tap targets are at least 44px on posts", async ({ page, ip: _ }) => {
   await page.goto("/");
   const text = uniq("Big targets");
   await post(page, text);
-  const card = page.getByRole("article", { name: "Post" }).filter({ hasText: text });
-  for (const name of ["Reply", "Report this post"]) {
-    const b = await card.getByRole("button", { name }).boundingBox();
+  const card = postCard(page, text);
+  for (const b of [await card.getByRole("link", { name: "Reply" }).boundingBox(), await card.getByRole("button", { name: "Report this post" }).boundingBox()]) {
     expect(b!.height).toBeGreaterThanOrEqual(44);
   }
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);

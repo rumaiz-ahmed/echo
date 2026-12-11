@@ -59,6 +59,7 @@ Not shipped: `**/test/**`, `apps/web/e2e/**`, `apps/web/scripts/**`, `apps/web/l
   - I2 Post text is normalized, stripped of control and bidi characters, capped at 4 combining marks per grapheme, and limited to `MAX_POST_LENGTH` graphemes. Enforced: `packages/core/src/validate.ts` `checkBody`, `capMarks`.
   - I3 Posting, replying and reporting need a Turnstile token verified server-side, unless `TURNSTILE_TEST_BYPASS` is set outside production. Enforced: `apps/web/server/handlers.ts` `isHuman`, `createPost`, `report`; `apps/web/server/turnstile.ts` `verifyTurnstile`; `apps/web/server/env.ts` `parseServerEnv`.
   - I4 Only `sha256(salt|UTC day|ip)` leaves the Function (today's and yesterday's), where an IPv6 address is first cut to its /64; the raw IP is never forwarded or logged. Enforced: `packages/core/src/hash.ts` `hashIp`, `hashIpPair`, `normalizeIp`; `apps/web/server/handlers.ts`.
+  - I15 An author name is accepted only if built from the fixed word lists (`adjective_animal_NN`). Enforced: `packages/core/src/names.ts` `isValidName`, `apps/web/server/handlers.ts` `createPost`, `apps/feed-do/src/feed.ts` `createPost`.
   - I5 Errors return a fixed `server_error` body; only the error message is logged, and only outside production. Enforced: `apps/web/server/handlers.ts` `safely`.
 - sinks: Durable Object fetch, Turnstile siteverify fetch, console.error (non-production only)
 
@@ -69,7 +70,7 @@ Not shipped: `**/test/**`, `apps/web/e2e/**`, `apps/web/scripts/**`, `apps/web/l
 - invariants:
   - I6 Every read filters `expires_at > now` and `report_count < REPORT_HIDE_THRESHOLD`. Enforced: `apps/feed-do/src/feed.ts` `feed`, `createPost`, `report`.
   - I7 SQL is parameterized only. Enforced: `apps/feed-do/src/feed.ts` (all `sql.exec` calls).
-  - I8 A reply's `expires_at` is at most its parent's. Enforced: `feed.ts` `createPost`.
+  - I8 A reply's `expires_at` is at most its parent's; replies nest up to `MAX_DEPTH`; a hidden reply hides its branch in thread reads. Enforced: `feed.ts` `createPost`, `thread`.
   - I9 The alarm deletes expired posts, orphan replies, orphan reports, and rate and report events older than 1 h, then re-arms. Enforced: `feed.ts` `alarm`, `cleanup`, `armAlarm`.
   - I10 Rate limits: 1 post per `RATE_MIN_INTERVAL_MS`, `RATE_MAX_PER_HOUR` posts and `REPORT_MAX_PER_HOUR` reports per person; one report per (post, person); "person" is today's or yesterday's hash; the live-post cap is checked before insert. Enforced: `feed.ts` `identity`, `rateLimitWait`, `createPost`, `report`.
   - I11 `TEST_TTL_MS` is refused in production. Enforced: `apps/feed-do/src/env.ts` `parseFeedEnv`.
@@ -82,7 +83,7 @@ Not shipped: `**/test/**`, `apps/web/e2e/**`, `apps/web/scripts/**`, `apps/web/l
 - invariants:
   - I12 Post text is rendered only as React text children; `dangerouslySetInnerHTML` is banned by lint. Enforced: `eslint.config.js` `no-restricted-syntax`, `apps/web/src/components/PostCard.tsx`.
   - I13 The CSP allows scripts only from self and `challenges.cloudflare.com`; framing is denied. Enforced: `apps/web/public/_headers`.
-  - I14 Nothing is stored in the browser (no cookies, no web storage). Enforced: `apps/web/src/main.tsx` (no scroll restoration).
+  - I14 The only browser storage is the random name in localStorage (`echo:name`); no cookies. Enforced: `apps/web/src/lib/identity.ts`, `apps/web/src/main.tsx` (no scroll restoration).
 - sinks: DOM text rendering (`.post-body` clips overflow), Turnstile iframe
 
 ## Global invariants

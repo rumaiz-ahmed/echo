@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import type { ApiError, FeedResponse, PublicPost } from "@echo/core";
+import type { ApiError, FeedResponse, PublicPost, ThreadResponse } from "@echo/core";
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: ApiError | { error: "offline" } };
 
@@ -27,10 +27,11 @@ async function call<T>(path: string, init?: RequestInit): Promise<Result<T>> {
 
 export const api = {
   feed: (first = false) => call<FeedResponse>("/api/feed", first ? { cache: "default" } : undefined),
-  post: (body: string, turnstileToken: string, parentId?: string) =>
+  thread: (id: string) => call<ThreadResponse>(`/api/thread/${encodeURIComponent(id)}`),
+  post: (body: string, turnstileToken: string, parentId?: string, author?: string) =>
     call<{ post: PublicPost }>("/api/posts", {
       method: "POST",
-      body: JSON.stringify({ body, turnstileToken, parentId }),
+      body: JSON.stringify({ body, turnstileToken, parentId, author }),
     }),
   report: (id: string, turnstileToken: string) =>
     call<{ hidden: boolean }>("/api/report", { method: "POST", body: JSON.stringify({ id, turnstileToken }) }),

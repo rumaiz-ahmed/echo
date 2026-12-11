@@ -7,3 +7,4 @@ export * from "./validate";
 export * from "./countdown";
 export * from "./hash";
 export * from "./types";
+export * from "./names";

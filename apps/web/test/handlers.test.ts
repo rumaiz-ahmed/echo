@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { describe, expect, it, vi } from "vitest";
-import { createPost, report, safely } from "../server/handlers";
+import { createPost, getThread, report, safely } from "../server/handlers";
 import { verifyTurnstile } from "../server/turnstile";
 
 function fakeEnv() {
@@ -72,6 +72,27 @@ describe("POST /api/posts", () => {
     expect((await createPost({ request: req("{oops"), env }, passTurnstile)).status).toBe(400);
     expect((await createPost({ request: req({ body: "x".repeat(9000) }), env }, passTurnstile)).status).toBe(400);
     expect((await createPost({ request: req({ body: "hi", parentId: "nope", turnstileToken: "t" }), env }, passTurnstile)).status).toBe(400);
+  });
+});
+
+describe("names and threads", () => {
+  it("passes a valid random name through and refuses made-up ones", async () => {
+    const { env, calls } = fakeEnv();
+    const ok = await createPost({ request: req({ body: "hi", author: "calm_otter_42", turnstileToken: "t" }), env }, passTurnstile);
+    expect(ok.status).toBe(201);
+    expect((calls[0]!.body as { author: string }).author).toBe("calm_otter_42");
+    const bad = await createPost({ request: req({ body: "hi", author: "admin", turnstileToken: "t" }), env }, passTurnstile);
+    expect(bad.status).toBe(400);
+    expect(calls).toHaveLength(1);
+  });
+  it("asks the feed for a thread by a valid id only", async () => {
+    const { env, calls } = fakeEnv();
+    const id = crypto.randomUUID();
+    await getThread({ request: new Request("https://echo.test/"), env }, id);
+    expect(calls[0]!.path).toBe("/thread");
+    const res = await getThread({ request: new Request("https://echo.test/"), env }, "../../feed");
+    expect(res.status).toBe(404);
+    expect(calls).toHaveLength(1);
   });
 });
 

@@ -10,6 +10,16 @@
 // Prints "STACK READY" when both are up and seeded.
 import { spawn, spawnSync } from "node:child_process";
 import net from "node:net";
+import { readFileSync } from "node:fs";
+
+// Pass test settings as explicit flags (--env-file is not applied to bindings everywhere).
+const flags = (file, kind) =>
+  readFileSync(file, "utf8")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("#") && l.includes("="))
+    .map((l) => (kind === "pages" ? `--binding ${l}` : `--var ${l.replace("=", ":")}`))
+    .join(" ");
 
 const seedArg = process.argv.indexOf("--seed");
 const SEED = seedArg > 0 ? Number(process.argv[seedArg + 1]) : 30;
@@ -39,14 +49,23 @@ const waitPort = (port) =>
     t();
   });
 
-if (!process.argv.includes("--no-build")) spawnSync("pnpm", ["exec", "vite", "build"], { stdio: "inherit", shell: true });
+// Build with Cloudflare's public test keys, never a real site key.
+const TEST_PUBLIC_ENV = {
+  VITE_TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
+  VITE_REPO_URL: "https://github.com/rumaiz-ahmed/echo",
+  VITE_MAX_POST_LENGTH: "280",
+  VITE_POLL_MS: "15000",
+};
+if (!process.argv.includes("--no-build"))
+  spawnSync("pnpm", ["exec", "vite", "build"], { stdio: "inherit", shell: true, env: { ...process.env, ...TEST_PUBLIC_ENV } });
 run(
-  "pnpm exec wrangler dev --name echo-feed-perf --port 8797 --inspector-port 9250 --env-file ../web/e2e/perf.feed.env --persist-to ../web/.wrangler/perf-feed",
+  `pnpm exec wrangler dev --name echo-feed-perf --port 8797 --inspector-port 9250 ${flags("e2e/perf.feed.env", "worker")} --persist-to ../web/.wrangler/perf-feed`,
   "../feed-do",
 );
 await waitPort(8797);
+await new Promise((r) => setTimeout(r, 2000)); // let the local registry entry settle
 run(
-  "pnpm exec wrangler pages dev dist --do FEED=Feed@echo-feed-perf --port 8798 --inspector-port 9251 --env-file e2e/web.perf.env --persist-to .wrangler/perf-web",
+  `pnpm exec wrangler pages dev dist --do FEED=Feed@echo-feed-perf --port 8798 --inspector-port 9251 ${flags("e2e/web.perf.env", "pages")} --persist-to .wrangler/perf-web`,
   ".",
 );
 await waitPort(8798);

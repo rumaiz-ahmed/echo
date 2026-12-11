@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { Outlet, createRootRoute } from "@tanstack/react-router";
 import { ToastHost } from "@/lib/toast";
+import { OfflineBanner } from "@/components/OfflineBanner";
 import { Footer } from "@/components/Footer";
 import { TopBar } from "@/components/TopBar";
 
@@ -16,6 +17,7 @@ export const Route = createRootRoute({
         Skip to content
       </a>
       <TopBar />
+      <OfflineBanner />
       <main id="main" className="mx-auto min-h-[calc(100dvh-3.5rem)] w-full max-w-xl flex-1 px-4 pt-5">
         <Outlet />
       </main>

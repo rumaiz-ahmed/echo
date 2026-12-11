@@ -21,6 +21,9 @@ let mountToaster: (() => void) | null = null;
 let onMounted: (() => void) | null = null;
 let fallback: ((m: string) => void) | null = null;
 let useFallback = false;
+let sonnerReady = false;
+/** A message sent while offline, before the fallback line was ready to show it. */
+let queued: string | null = null;
 
 function load(): Promise<ToastFn> {
   if (!ready) {
@@ -28,6 +31,7 @@ function load(): Promise<ToastFn> {
       onMounted = async () => {
         try {
           const { toast } = await loadSonner();
+          sonnerReady = true;
           resolve((m, o) => toast(m, o));
         } catch {
           useFallback = true;
@@ -43,6 +47,13 @@ function load(): Promise<ToastFn> {
 /** Show a kind message. Safe to call any time. */
 export function notify(message: string, opts?: Opts) {
   if (useFallback) return fallback?.(message);
+  // Offline before the toast code arrived: it can't download now, so show the
+  // built-in message right away instead of waiting on a request that can't finish.
+  if (!sonnerReady && typeof navigator !== "undefined" && navigator.onLine === false) {
+    if (fallback) return fallback(message);
+    queued = message; // shown as soon as the fallback line mounts
+    return;
+  }
   void load().then((t) => t(message, opts));
 }
 
@@ -70,6 +81,10 @@ function FallbackToast() {
       clearTimeout(t);
       t = setTimeout(() => setMsg(""), 4000);
     };
+    if (queued) {
+      fallback(queued);
+      queued = null;
+    }
     return () => {
       fallback = null;
       clearTimeout(t);
