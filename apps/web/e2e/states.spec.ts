@@ -22,31 +22,13 @@ test("offline shows a friendly toast, not raw errors", async ({ page, context })
   await context.setOffline(false);
 });
 
-test("going offline right after load never crashes the page", async ({ page, context }, info) => {
-  // Diagnostics: record what the browser reports, attached to the test result.
-  await page.addInitScript(() => {
-    const w = window as unknown as { __net: string[] };
-    w.__net = [];
-    window.addEventListener("offline", () => w.__net.push(`offline-event onLine=${navigator.onLine}`));
-    window.addEventListener("online", () => w.__net.push("online-event"));
-  });
-  const logs: string[] = [];
-  page.on("console", (m) => logs.push(`${m.type()}: ${m.text()}`));
+test("going offline right after load shows the banner and never crashes the page", async ({ page, context }) => {
   await page.goto("/");
   await context.setOffline(true); // before the toast code has been fetched
-  try {
-    await expect(page.getByText("No internet connection").first()).toBeVisible();
-  } finally {
-    const net = await page.evaluate(() => ({
-      onLine: navigator.onLine,
-      events: (window as unknown as { __net: string[] }).__net,
-      status: Array.from(document.querySelectorAll('[role="status"]')).map((e) => e.textContent),
-    }));
-    await info.attach("network-diagnostics", { body: JSON.stringify({ net, logs }, null, 2), contentType: "application/json" });
-    console.log("NETDIAG", JSON.stringify({ net, logs }));
-  }
+  await expect(page.getByText("No internet connection").first()).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Write a post" })).toBeEditable();
   await context.setOffline(false);
+  await expect(page.getByText("No internet connection")).toHaveCount(0); // banner goes away
 });
 
 test("server errors show a friendly toast and keep the page usable", async ({ page }) => {
